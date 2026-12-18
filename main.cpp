@@ -122,6 +122,7 @@ public:
         quick.rootContext()->setContextProperty("systemInfo",&status);
         quick.rootContext()->setContextProperty("tasks",&tasks);
         quick.rootContext()->setContextProperty("backend",this);
+        quick.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));
         auto resize=[this,layer]{
             auto size=panel.screen()->geometry().size();
             quick.resize(size);
@@ -145,6 +146,7 @@ public:
         popup.engine()->addImageProvider("theme",new Icons);
         popup.rootContext()->setContextProperty("tasks",&tasks);
         popup.rootContext()->setContextProperty("backend",this);
+        popup.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));
         connect(&tasks,&Tasks::dismissed,this,[this]{popup.hide();});
         connect(&tasks,&Tasks::openGroup,this,[this,layer](QString k,bool context,int x){
             quick.hide();
@@ -181,6 +183,7 @@ public:
         v.rootContext()->setContextProperty("systemInfo",&status);
         v.rootContext()->setContextProperty("tasks",&tasks);
         v.rootContext()->setContextProperty("backend",this);
+        v.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));
         v.rootContext()->setContextProperty("programs",apps);
         v.rootContext()->setContextProperty("pinned",pins);
         v.setSource(QUrl(bar?"qrc:/Panel.qml":"qrc:/Menu.qml"));

@@ -130,7 +130,26 @@ def login(undo=False):
         tmp.unlink(missing_ok=True)
     print("Автозапуск отключён." if undo else "После входа на tty1 запустится Labwc. Отмена: veyra login --undo")
 
+def glass_preview():
+    if os.geteuid() == 0 or os.getenv("WAYLAND_DISPLAY") or os.getenv("DISPLAY") or os.getenv("SSH_CONNECTION"):
+        sys.exit("Запусти veyra glass-preview из локальной текстовой консоли.")
+    for command in ("start-hyprland", "foot", "swaybg"):
+        if not shutil.which(command):
+            sys.exit(f"Не найдена команда {command}. Установи hyprland, foot и swaybg.")
+    if not os.access(BIN, os.X_OK):
+        sys.exit("Сначала выполни veyra update в Labwc.")
+    env = dict(os.environ, VEYRA_PREVIEW_ROOT=str(ROOT), VEYRA_GLASS_PREVIEW="1")
+    sp.run(["start-hyprland", "--", "--config", str(ROOT / "preview/hyprland.lua")],
+           env=env, cwd=ROOT, check=True)
+
+
 def main():
+    if sys.argv[1:] == ["glass-preview"]:
+        try:
+            glass_preview()
+        except (OSError, sp.CalledProcessError) as err:
+            sys.exit(f"Ошибка запуска Hyprland: {err}")
+        return
     if sys.argv[1:] in (["login"],["login","--undo"]):
         login(len(sys.argv)==3)
         return
@@ -139,7 +158,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo]")
+        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Labwc без sudo.")
     import fcntl

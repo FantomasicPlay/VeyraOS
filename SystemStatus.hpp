@@ -158,7 +158,10 @@ public:
     Q_INVOKABLE void powerAction(QString action){
         if(action!="suspend" && action!="poweroff" && action!="reboot" && action!="logout") return;
         bool logout=action=="logout";
-        command("power",logout?"labwc":"systemctl",QStringList{logout?QString("-e"):action},
+        const bool hyprland = logout && qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW");
+        const QString program = hyprland ? "hyprctl" : logout ? "labwc" : "systemctl";
+        const QStringList args = hyprland ? QStringList{"eval", "hl.dispatch(hl.dsp.exit())"} : QStringList{logout ? QString("-e") : action};
+        command("power", program, args,
             [this](bool ok,QString){
                 if(!ok) warn("Действие недоступно");
                 else emit powerDone();
