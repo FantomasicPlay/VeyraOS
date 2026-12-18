@@ -117,8 +117,18 @@ def prepare_glass():
 
 def migrate_glass():
     profile = Path.home() / ".bash_profile"
-    if profile.is_file() and not profile.is_symlink() and LOGIN in profile.read_bytes():
+    current = profile.read_bytes() if profile.is_file() and not profile.is_symlink() else b""
+    if LOGIN in current:
         login(mode="glass")
+        current = profile.read_bytes()
+    if GLASS_LOGIN in current or os.getenv("VEYRA_GLASS_PREVIEW"):
+        prepare_genie()
+
+
+def prepare_genie():
+    result = sp.run([sys.executable, "preview/genie.py", "install"], cwd=ROOT, check=False)
+    if result.returncode:
+        print("Genie пока недоступен. Обновление рабочего стола продолжается.", flush=True)
 
 
 def login(undo=False, mode=None):
@@ -195,8 +205,22 @@ def glass_preview():
     if not os.access(BIN, os.X_OK):
         sys.exit("Сначала выполни veyra update в Labwc.")
     env = dict(os.environ, VEYRA_PREVIEW_ROOT=str(ROOT), VEYRA_GLASS_PREVIEW="1")
-    sp.run(["start-hyprland", "--", "--config", str(ROOT / "preview/hyprland.lua")],
-           env=env, cwd=ROOT, check=True)
+    config = str(ROOT / "preview/hyprland.lua")
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "veyra"
+    state.mkdir(parents=True, exist_ok=True)
+    log = state / "hyprland.log"
+    with log.open("w") as output:
+        check = sp.run(["Hyprland", "--verify-config", "--config", config],
+                       env=env, cwd=ROOT, stdout=output, stderr=sp.STDOUT)
+        if check.returncode:
+            sys.exit(f"Проверка настроек Hyprland не прошла. Журнал: {log}")
+        with sp.Popen(["start-hyprland", "--", "--config", config], env=env, cwd=ROOT,
+                      stdout=sp.PIPE, stderr=sp.STDOUT, text=True, errors="replace") as process:
+            for line in process.stdout:
+                output.write(line)
+                output.flush()
+            if process.wait():
+                sys.exit(f"Hyprland завершился с ошибкой. Журнал: {log}")
 
 
 def main():
@@ -209,6 +233,8 @@ def main():
     if sys.argv[1:] in (["rollback"], ["glass"]):
         try:
             login(mode="classic" if sys.argv[1] == "rollback" else "glass")
+            if sys.argv[1] == "glass":
+                prepare_genie()
         except (OSError, sp.CalledProcessError) as err:
             sys.exit(f"Ошибка переключения сессии: {err}")
         return

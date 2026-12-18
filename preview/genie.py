@@ -12,12 +12,12 @@ UPSTREAM = "https://github.com/parasharkhangembam-ctrl/hypr-genie.git"
 REVISION = "1cf9d19c3e5add8b0ad1e63b15f99263963baee8"
 DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 PLUGIN = DATA / "veyra/genie.so"
+BUILD_ID = PLUGIN.with_suffix(".build")
 
 
 def install():
-    if not os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
-        sys.exit("Запусти veyra genie в сеансе Hyprland.")
-    missing = [command for command in ("git", "make", "g++", "pkg-config", "hyprctl")
+    active = bool(os.getenv("HYPRLAND_INSTANCE_SIGNATURE"))
+    missing = [command for command in ("git", "make", "g++", "pkg-config", "Hyprland", "hyprctl")
                if not shutil.which(command)]
     if missing:
         sys.exit("Genie — не найдены инструменты: " + ", ".join(missing))
@@ -28,6 +28,12 @@ def install():
     if result.returncode:
         sys.exit("Genie — не найдены зависимости сборки:\n" +
                  (result.stderr.strip() or result.stdout.strip()))
+    executable = Path(shutil.which("Hyprland")).stat()
+    stamp = f"{REVISION} {executable.st_size} {executable.st_mtime_ns}\n"
+    if PLUGIN.is_file() and BUILD_ID.is_file() and BUILD_ID.read_text() == stamp:
+        if active:
+            load_plugin()
+        return
     PLUGIN.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=PLUGIN.parent) as tmp:
         def git(*args):
@@ -40,12 +46,27 @@ def install():
         print("Genie — проверка и сборка", flush=True)
         sp.run(["make", "test"], cwd=tmp, check=True)
         sp.run(["make"], cwd=tmp, check=True)
-        if PLUGIN.exists():
-            sp.run(["hyprctl", "plugin", "unload", str(PLUGIN)], capture_output=True)
+        if active and PLUGIN.exists():
+            sp.run(["hyprctl", "plugin", "unload", str(PLUGIN)], capture_output=True, timeout=5)
+        pending_stamp = Path(tmp) / "genie.build"
+        pending_stamp.write_text(stamp)
         os.replace(Path(tmp) / "genie.so", PLUGIN)
+        os.replace(pending_stamp, BUILD_ID)
+    if active:
+        load_plugin()
+    else:
+        print("Genie собран и загрузится при входе в Hyprland.")
+
+
+def load_plugin():
+    previous = sp.run(["hyprctl", "genie", "ping"], capture_output=True, text=True, timeout=5)
+    if previous.stdout.strip().startswith("ok genie"):
+        return
     print("Genie — загрузка плагина в Hyprland", flush=True)
-    result = sp.run(["hyprctl", "plugin", "load", str(PLUGIN)], capture_output=True, text=True)
-    if result.returncode or result.stdout.strip() != "ok":
+    result = sp.run(["hyprctl", "plugin", "load", str(PLUGIN)], capture_output=True, text=True, timeout=5)
+    live = sp.run(["hyprctl", "genie", "ping"], capture_output=True, text=True, timeout=5)
+    if not live.stdout.strip().startswith("ok genie"):
+        BUILD_ID.unlink(missing_ok=True)
         PLUGIN.unlink(missing_ok=True)
         sys.exit(result.stderr.strip() or result.stdout.strip() or "Genie не загрузился.")
     print("Genie включён. Нажми на иконку открытого окна на панели Veyra.")
