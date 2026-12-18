@@ -1,0 +1,268 @@
+#pragma once
+#include <QtCore>
+#include <cstring>
+#include <QImage>
+#include <wayland-client.h>
+#include "veyra-wlr.h"
+#include "veyra-ext.h"
+
+// A separate connection keeps registry dispatch independent of Qt's Wayland queue.
+class Tasks : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantList groups READ groups NOTIFY changed)
+    using Handle = zwlr_foreign_toplevel_handle_v1;
+    using Ext = ext_foreign_toplevel_handle_v1;
+    struct Window {
+        Tasks *owner;
+        int id;
+        Handle *handle = nullptr;
+        Ext *ext = nullptr;
+        QString app, title, identifier;
+        bool active = false, minimized = false, ready = false;
+        int last = 0;
+    };
+    wl_display *display = nullptr;
+    wl_seat *seat = nullptr;
+    QMap<int,Window*> windows;
+    QVariantList pinned, programs, items;
+    int serial = 0;
+    QTimer refresh, dismiss;
+    QSet<QProcess*> captures;
+    int generation = 0;
+    QString current;
+    bool listing = false;
+
+    static QString key(QString s) {
+        s = s.toLower();
+        if(s.endsWith(".desktop")) s.chop(8);
+        if(s=="brave-browser-stable" || s=="brave-browser" || s=="brave-bin" || s=="com.brave.browser") return "brave";
+        if(s=="footclient" || s=="foot-client") return "foot";
+        if(s=="pcmanfm-qt" || s=="org.pcmanfm-qt") return "pcmanfm-qt";
+        return s;
+    }
+    static Window *win(void *p) { return static_cast<Window*>(p); }
+    static void done(void *p) {
+        auto w=win(p);
+        w->ready=true;
+        w->owner->refresh.start();
+    }
+    static void removeWindow(void *p) {
+        auto w=win(p);
+        w->owner->windows.remove(w->id);
+        w->owner->refresh.start();
+        if(w->handle) zwlr_foreign_toplevel_handle_v1_destroy(w->handle);
+        if(w->ext) ext_foreign_toplevel_handle_v1_destroy(w->ext);
+        delete w;
+    }
+    void add(Handle *h) {
+        static const zwlr_foreign_toplevel_handle_v1_listener listener {
+            [](void*p,Handle*,const char*s){win(p)->title=QString::fromUtf8(s);},
+            [](void*p,Handle*,const char*s){win(p)->app=QString::fromUtf8(s);},
+            [](void*,Handle*,wl_output*){}, [](void*,Handle*,wl_output*){},
+            [](void*p,Handle*,wl_array*a){
+                auto w=win(p);
+                w->active=w->minimized=false;
+                auto states=static_cast<uint32_t*>(a->data);
+                for(size_t i=0;i<a->size/sizeof(uint32_t);++i){
+                    if(states[i]==ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_ACTIVATED) w->active=true;
+                    if(states[i]==ZWLR_FOREIGN_TOPLEVEL_HANDLE_V1_STATE_MINIMIZED) w->minimized=true;
+                }
+                if(w->active) w->last=++w->owner->serial;
+            },
+            [](void*p,Handle*){done(p);}, [](void*p,Handle*){removeWindow(p);},
+            [](void*,Handle*,Handle*){}
+        };
+        auto w=new Window{this,++serial,h};
+        windows.insert(w->id,w);
+        zwlr_foreign_toplevel_handle_v1_add_listener(h,&listener,w);
+    }
+    void add(Ext *h) {
+        static const ext_foreign_toplevel_handle_v1_listener listener {
+            [](void*p,Ext*){removeWindow(p);}, [](void*p,Ext*){done(p);},
+            [](void*p,Ext*,const char*s){win(p)->title=QString::fromUtf8(s);},
+            [](void*p,Ext*,const char*s){win(p)->app=QString::fromUtf8(s);},
+            [](void*p,Ext*,const char*s){win(p)->identifier=QString::fromUtf8(s);}
+        };
+        auto w=new Window{this,++serial,nullptr,h};
+        windows.insert(w->id,w);
+        ext_foreign_toplevel_handle_v1_add_listener(h,&listener,w);
+    }
+    static void global(void *p,wl_registry*r,uint32_t id,const char *name,uint32_t) {
+        auto t=static_cast<Tasks*>(p);
+        if(!strcmp(name,"wl_seat") && !t->seat){
+            t->seat=static_cast<wl_seat*>(wl_registry_bind(r,id,&wl_seat_interface,1));
+            static const wl_seat_listener listener {
+                [](void*,wl_seat*,uint32_t){}, [](void*,wl_seat*,const char*){}
+            };
+            wl_seat_add_listener(t->seat,&listener,t);
+        } else if(!strcmp(name,"zwlr_foreign_toplevel_manager_v1")){
+            using M=zwlr_foreign_toplevel_manager_v1;
+            static const zwlr_foreign_toplevel_manager_v1_listener listener {
+                [](void*p,M*,Handle*h){static_cast<Tasks*>(p)->add(h);},
+                [](void*,M*m){zwlr_foreign_toplevel_manager_v1_destroy(m);}
+            };
+            auto m=static_cast<M*>(wl_registry_bind(r,id,&zwlr_foreign_toplevel_manager_v1_interface,1));
+            zwlr_foreign_toplevel_manager_v1_add_listener(m,&listener,t);
+        } else if(!strcmp(name,"ext_foreign_toplevel_list_v1")){
+            using L=ext_foreign_toplevel_list_v1;
+            static const ext_foreign_toplevel_list_v1_listener listener {
+                [](void*p,L*,Ext*h){static_cast<Tasks*>(p)->add(h);},
+                [](void*,L*l){ext_foreign_toplevel_list_v1_destroy(l);}
+            };
+            auto l=static_cast<L*>(wl_registry_bind(r,id,&ext_foreign_toplevel_list_v1_interface,1));
+            ext_foreign_toplevel_list_v1_add_listener(l,&listener,t);
+        }
+    }
+
+    void rebuild(){
+        QStringList order;
+        QMap<QString,QVariantMap> apps;
+        for(auto v:pinned){
+            auto a=v.toMap();
+            auto k=key(a["key"].toString());
+            if(!apps.contains(k)) order<<k;
+            apps[k]=a;
+        }
+        for(auto w:windows){
+            if(!w->handle || !w->ready) continue;
+            QString k=key(w->app);
+            if(k.isEmpty()) k=QString("unknown-%1").arg(w->id);
+            for(auto v:pinned) {
+                auto a=v.toMap();
+                if(key(a["startup"].toString())==k) {k=key(a["key"].toString()); break;}
+            }
+            if(!apps.contains(k)){
+                order<<k;
+                QVariantMap app{{"name",w->app},{"icon",w->app},{"key",""}};
+                for(auto v:programs){
+                    auto a=v.toMap();
+                    if(key(a["key"].toString())==k || key(a["startup"].toString())==k){
+                        app=a; break;
+                    }
+                }
+                apps[k]=app;
+            }
+            auto &a=apps[k];
+            auto rows=a["rows"].toList();
+            rows.append(QVariantMap{{"id",w->id},{"title",w->title.isEmpty()?w->app:w->title},
+                                   {"active",w->active},{"minimized",w->minimized}});
+            a["rows"]=rows;
+            if(w->active) a["active"]=true;
+            if(!a.contains("recent") || w->last>a["last"].toInt()){
+                a["recent"]=w->id; a["last"]=w->last;
+            }
+        }
+        QVariantList result;
+        bool found=false;
+        for(const auto &k:order){
+            auto a=apps.value(k);
+            a["group"]=k;
+            if(!a.contains("rows")) a["rows"]=QVariantList{};
+            if(k==current) found=true;
+            result.append(a);
+        }
+        if(items!=result){
+            items=result;
+            emit changed();
+            if(!current.isEmpty() && (!found || (!listing && rowsFor(current).isEmpty()))) hide();
+        }
+    }
+    QVariantList rowsFor(const QString &k) const {
+        for(auto v:items) if(v.toMap()["group"].toString()==k) return v.toMap()["rows"].toList();
+        return {};
+    }
+public:
+    QVariantList groups() const { return items; }
+    void init(QVariantList pins,QVariantList all){
+        pinned=pins; programs=all;
+        refresh.setSingleShot(true);
+        refresh.setInterval(25);
+        connect(&refresh,&QTimer::timeout,this,&Tasks::rebuild);
+        dismiss.setSingleShot(true);
+        dismiss.setInterval(380);
+        connect(&dismiss,&QTimer::timeout,this,&Tasks::hide);
+        rebuild();
+        display=wl_display_connect(nullptr);
+        if(!display) return;
+        static const wl_registry_listener reg{global,[](void*,wl_registry*,uint32_t){}};
+        wl_registry_add_listener(wl_display_get_registry(display),&reg,this);
+        wl_display_roundtrip(display);
+        wl_display_roundtrip(display);
+        rebuild();
+        auto n=new QSocketNotifier(wl_display_get_fd(display),QSocketNotifier::Read,this);
+        connect(n,&QSocketNotifier::activated,this,[this,n]{
+            if(wl_display_dispatch(display)<0) n->setEnabled(false);
+            wl_display_flush(display);
+        });
+    }
+    ~Tasks() override {
+        for(auto p:captures.values()){p->disconnect(this); p->kill(); p->waitForFinished(250);}
+        qDeleteAll(windows);
+        if(display) wl_display_disconnect(display);
+    }
+    Q_INVOKABLE void act(int id,QString action){
+        auto w=windows.value(id);
+        if(!w || !w->handle) return;
+        if(action=="close") zwlr_foreign_toplevel_handle_v1_close(w->handle);
+        else if(action=="toggle" && w->active && !w->minimized)
+            zwlr_foreign_toplevel_handle_v1_set_minimized(w->handle);
+        else if(seat){
+            zwlr_foreign_toplevel_handle_v1_unset_minimized(w->handle);
+            zwlr_foreign_toplevel_handle_v1_activate(w->handle,seat);
+        }
+        wl_display_flush(display);
+    }
+    Q_INVOKABLE void showGroup(QString k,bool context,int x){
+        if(!context && rowsFor(k).isEmpty()) return;
+        if(current==k && listing==context){keep();return;}
+        hide();
+        current=k; listing=context;
+        emit openGroup(k,context,x);
+    }
+    Q_INVOKABLE void keep(){dismiss.stop();}
+    Q_INVOKABLE void leave(){if(!current.isEmpty()) dismiss.start();}
+    Q_INVOKABLE void hide(){
+        dismiss.stop(); current.clear(); ++generation;
+        for(auto p:captures.values()) p->kill();
+        emit dismissed();
+    }
+    Q_INVOKABLE void preview(int id){
+        auto w=windows.value(id);
+        if(!w || !w->handle || current.isEmpty() || listing || captures.size()>=4) return;
+        // The two protocols don't share object IDs. Never guess on ambiguous titles.
+        QString token;
+        int matches=0;
+        for(auto e:windows){
+            if(!e->ready || e->app!=w->app || e->title!=w->title) continue;
+            if(e->handle) ++matches;
+            else if(!token.isEmpty()) return;
+            else token=e->identifier;
+        }
+        if(matches!=1 || token.isEmpty()) return;
+        auto p=new QProcess(this);
+        captures.insert(p);
+        int epoch=generation;
+        connect(p,&QProcess::errorOccurred,this,[this,p](QProcess::ProcessError e){
+            if(e==QProcess::FailedToStart){captures.remove(p);p->deleteLater();}
+        });
+        connect(p,&QProcess::finished,this,[this,p,id,epoch,token](int code,QProcess::ExitStatus status){
+            captures.remove(p);
+            p->deleteLater();
+            if(epoch!=generation || code || status!=QProcess::NormalExit || !windows.contains(id)) return;
+            auto img=QImage::fromData(p->readAllStandardOutput());
+            if(img.isNull()) return;
+            QByteArray bytes;
+            QBuffer buf(&bytes);
+            buf.open(QIODevice::WriteOnly);
+            img.scaled(440,260,Qt::KeepAspectRatio,Qt::SmoothTransformation).save(&buf,"PNG");
+            emit captured(id,QStringLiteral("data:image/png;base64,")+QString::fromLatin1(bytes.toBase64()));
+        });
+        QTimer::singleShot(1800,p,&QProcess::kill);
+        p->start("grim",{"-T",token,"-t","ppm","-"});
+    }
+signals:
+    void changed();
+    void openGroup(QString group,bool context,int x);
+    void dismissed();
+    void captured(int id,QString url);
+};

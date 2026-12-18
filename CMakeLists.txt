@@ -1,12 +1,35 @@
 cmake_minimum_required(VERSION 3.21)
-project(Veyra LANGUAGES CXX)
+project(Veyra LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 REQUIRED COMPONENTS Quick)
 find_package(LayerShellQt REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-unix-2.0)
-add_executable(veyra main.cpp)
+pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
+find_program(SCANNER wayland-scanner REQUIRED)
+add_executable(veyra main.cpp Tasks.hpp)
+target_include_directories(veyra PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(veyra PRIVATE PkgConfig::WAYLAND)
+function(protocol name xml)
+    if(NOT EXISTS "${xml}")
+        message(FATAL_ERROR "Install wlr-protocols and wayland-protocols on Arch: missing ${xml}")
+    endif()
+    set(out "${CMAKE_CURRENT_BINARY_DIR}/${name}")
+    add_custom_command(OUTPUT "${out}.h" "${out}.c"
+        COMMAND ${SCANNER} client-header "${xml}" "${out}.h"
+        COMMAND ${SCANNER} private-code "${xml}" "${out}.c"
+        DEPENDS "${xml}" VERBATIM)
+    target_sources(veyra PRIVATE "${out}.c" "${out}.h")
+endfunction()
+protocol(veyra-wlr /usr/share/wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml)
+protocol(veyra-ext /usr/share/wayland-protocols/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml)
 target_link_libraries(veyra PRIVATE Qt6::Quick LayerShellQt::Interface PkgConfig::GIO)
-qt_add_resources(veyra ui PREFIX "/" FILES Panel.qml Menu.qml Glass.qml Tile.qml)
+qt_add_resources(veyra ui PREFIX "/" FILES Panel.qml Menu.qml Glass.qml Tile.qml Switcher.qml)
 install(TARGETS veyra RUNTIME DESTINATION bin)
+
+if(DEFINED ENV{WAYLAND_DISPLAY} AND NOT CMAKE_CROSSCOMPILING)
+    add_custom_target(check-veyra-ui ALL
+        COMMAND $<TARGET_FILE:veyra> --check-ui
+        DEPENDS veyra VERBATIM)
+endif()

@@ -6,6 +6,9 @@ Rectangle {
     property string iconName
     property bool caption: false
     signal clicked()
+    signal alternate(int button)
+    property bool taskButton: false
+    readonly property bool hovered: mouse.containsMouse
     width: 46; height: 46; radius: 6
     color: mouse.pressed ? "#557898ff" : mouse.containsMouse ? "#28bccaff" : "transparent"
     Behavior on color { ColorAnimation { duration: 130 } }
@@ -26,7 +29,11 @@ Rectangle {
     }
     MouseArea {
         id: mouse; anchors.fill: parent; hoverEnabled: true
-        onClicked: tile.clicked()
+        acceptedButtons: tile.taskButton ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton) : Qt.LeftButton
+        onClicked: event => {
+            if (event.button === Qt.LeftButton) tile.clicked()
+            else tile.alternate(event.button)
+        }
         cursorShape: Qt.PointingHandCursor
     }
 }

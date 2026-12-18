@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QStandardPaths>
 #include <algorithm>
+#include "Tasks.hpp"
 
 class Icons : public QQuickImageProvider {
 public:
@@ -22,7 +23,8 @@ public:
 class Shell : public QObject {
     Q_OBJECT
 public:
-    QQuickView menu, panel;
+    Tasks tasks;
+    QQuickView menu, panel, popup;
     QVariantList apps, pins;
     Shell() {
         GList *list = g_app_info_get_all();
@@ -31,9 +33,10 @@ public:
             const char *id=g_app_info_get_id(a);
             if(!id || !g_app_info_should_show(a) || !G_IS_DESKTOP_APP_INFO(a)) continue;
             char *icon=g_desktop_app_info_get_string(G_DESKTOP_APP_INFO(a),"Icon");
+            char *startup=g_desktop_app_info_get_string(G_DESKTOP_APP_INFO(a),"StartupWMClass");
             apps << QVariantMap{{"name",QString(id).startsWith("pcmanfm-qt") ? QStringLiteral("Файлы") : QString::fromUtf8(g_app_info_get_display_name(a))},
-                                {"key",QString::fromUtf8(id)},{"icon",QString::fromUtf8(icon?icon:"")}};
-            g_free(icon);
+                                {"startup",QString::fromUtf8(startup?startup:"")},{"key",QString::fromUtf8(id)},{"icon",QString::fromUtf8(icon?icon:"")}};
+            g_free(icon); g_free(startup);
         }
         g_list_free_full(list,g_object_unref);
         std::sort(apps.begin(),apps.end(),[](const QVariant &a,const QVariant &b){
@@ -44,9 +47,25 @@ public:
                 pins<<a; break;
             }
         }
+        tasks.init(pins,apps);
     }
     Q_INVOKABLE void toggle() {
+        tasks.hide();
         if(menu.isVisible()) menu.hide(); else menu.show();
+    }
+    Q_INVOKABLE QString newWindow(QString id) {
+        auto app=g_desktop_app_info_new(id.toUtf8().constData());
+        if(!app) return "Приложение недоступно";
+        auto actions=g_desktop_app_info_list_actions(app);
+        for(auto it=actions; it && *it; ++it){
+            if(!g_ascii_strcasecmp(*it,"new-window") || !g_ascii_strcasecmp(*it,"newwindow")){
+                g_desktop_app_info_launch_action(app,*it,nullptr);
+                g_object_unref(app);
+                return {};
+            }
+        }
+        g_object_unref(app);
+        return launch(id);
     }
     Q_INVOKABLE QString launch(QString id) {
         auto app=g_desktop_app_info_new(id.toUtf8().constData());
@@ -67,6 +86,39 @@ public:
         }
         return {};
     }
+    bool setupPopup() {
+        using W=LayerShellQt::Window;
+        popup.setColor(Qt::transparent);
+        popup.setResizeMode(QQuickView::SizeRootObjectToView);
+        auto layer=W::get(&popup);
+        layer->setScope("veyra-tasks");
+        layer->setLayer(W::LayerOverlay);
+        layer->setAnchors(W::AnchorLeft | W::AnchorBottom);
+        layer->setExclusiveZone(-1);
+        layer->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+        popup.engine()->addImageProvider("theme",new Icons);
+        popup.rootContext()->setContextProperty("tasks",&tasks);
+        popup.rootContext()->setContextProperty("backend",this);
+        connect(&tasks,&Tasks::dismissed,this,[this]{popup.hide();});
+        connect(&tasks,&Tasks::openGroup,this,[this,layer](QString k,bool context,int x){
+            menu.hide();
+            auto screen=panel.screen()->geometry().size();
+            int count=0;
+            for(auto v:tasks.groups()){
+                auto a=v.toMap();
+                if(a["group"].toString()==k) count=a["rows"].toList().size();
+            }
+            QSize size(qMin(screen.width()-32,context?310:qMin(4,count)*240+20),
+                       qMin(screen.height()-100,context?qMin(9,count)*38+108:204));
+            int left=qBound(12,x+12-size.width()/2,screen.width()-size.width()-12);
+            layer->setMargins(QMargins(left,0,0,70));
+            layer->setDesiredSize(size);
+            popup.resize(size);
+            popup.show();
+        });
+        popup.setSource(QUrl("qrc:/Switcher.qml"));
+        return popup.status()==QQuickView::Ready;
+    }
     bool prepare(QQuickView &v,bool bar) {
         using W=LayerShellQt::Window;
         v.setColor(Qt::transparent);
@@ -79,6 +131,7 @@ public:
         layer->setMargins(QMargins(0,0,0,bar?10:80));
         layer->setKeyboardInteractivity(bar?W::KeyboardInteractivityNone:W::KeyboardInteractivityExclusive);
         v.engine()->addImageProvider("theme",new Icons);
+        v.rootContext()->setContextProperty("tasks",&tasks);
         v.rootContext()->setContextProperty("backend",this);
         v.rootContext()->setContextProperty("programs",apps);
         v.rootContext()->setContextProperty("pinned",pins);
@@ -101,7 +154,8 @@ int main(int argc,char **argv){
     if(!app.platformName().startsWith("wayland")) return 1;
     QIcon::setThemeName("Papirus-Dark");
     Shell shell;
-    if(!shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
+    if(!shell.setupPopup() || !shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
+    if(app.arguments().contains("--check-ui")) return 0;
     shell.panel.show();
     qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
     // Only child applications use qt6ct. Respect a user-selected platform theme.
