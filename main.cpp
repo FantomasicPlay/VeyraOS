@@ -93,7 +93,7 @@ public:
         auto layer=W::get(&popup);
         layer->setScope("veyra-tasks");
         layer->setLayer(W::LayerOverlay);
-        layer->setAnchors(W::AnchorLeft | W::AnchorBottom);
+        layer->setAnchors(QFlags<W::Anchor>{W::AnchorLeft, W::AnchorBottom});
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityNone);
         popup.engine()->addImageProvider("theme",new Icons);
