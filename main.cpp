@@ -4,6 +4,7 @@
 #include <LayerShellQt/Shell>
 #include <QIcon>
 #include <QPainter>
+#include <QStandardPaths>
 #include <algorithm>
 
 class Icons : public QQuickImageProvider {
@@ -103,6 +104,13 @@ int main(int argc,char **argv){
     if(!shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
     shell.panel.show();
     qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
+    // Only child applications use qt6ct. Respect a user-selected platform theme.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORMTHEME") &&
+        !QStandardPaths::findExecutable("qt6ct").isEmpty() &&
+        !QStandardPaths::locate(QStandardPaths::GenericConfigLocation,
+                                "qt6ct/qt6ct.conf").isEmpty()) {
+        qputenv("QT_QPA_PLATFORMTHEME", "qt6ct");
+    }
     return app.exec();
 }
 #include "main.moc"
