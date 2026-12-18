@@ -115,7 +115,7 @@ public:
         quick.setResizeMode(QQuickView::SizeRootObjectToView);
         auto layer=W::get(&quick);
         layer->setScope("veyra-quick");
-        layer->setLayer(W::LayerOverlay);
+        layer->setLayer(qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW") ? W::LayerTop : W::LayerOverlay);
         layer->setAnchors(QFlags<W::Anchor>{W::AnchorBottom,W::AnchorRight});
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
@@ -139,7 +139,7 @@ public:
         popup.setResizeMode(QQuickView::SizeRootObjectToView);
         auto layer=W::get(&popup);
         layer->setScope("veyra-tasks");
-        layer->setLayer(W::LayerOverlay);
+        layer->setLayer(qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW") ? W::LayerTop : W::LayerOverlay);
         layer->setAnchors(QFlags<W::Anchor>{W::AnchorLeft, W::AnchorBottom});
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityNone);
@@ -174,7 +174,8 @@ public:
         v.setResizeMode(QQuickView::SizeRootObjectToView);
         auto layer=W::get(&v);
         layer->setScope(bar?"veyra-panel":"veyra-menu");
-        layer->setLayer(bar?W::LayerBottom:W::LayerOverlay);
+        const auto popupLayer = qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW") ? W::LayerTop : W::LayerOverlay;
+        layer->setLayer(bar ? W::LayerBottom : popupLayer);
         layer->setAnchors(W::AnchorBottom);
         layer->setExclusiveZone(bar?68:-1);
         layer->setMargins(QMargins(0,0,0,bar?10:80));

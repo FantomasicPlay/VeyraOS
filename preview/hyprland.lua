@@ -12,6 +12,9 @@ hl.config({
             inactive_border = "rgba(484054cc)",
         },
     },
+    layers = {
+        allow_new_top_layers_over_existing_fullscreen = false,
+    },
     decoration = {
         rounding = 10,
         blur = {
@@ -24,9 +27,9 @@ hl.config({
         },
     },
 })
--- Use Hyprland's example ease-out curve for window geometry changes.
-hl.curve("veyraEaseOut", { type = "bezier", points = {{0.23, 1}, {0.32, 1}} })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 2.2, bezier = "veyraEaseOut" })
+-- Ease into and out of the zoom when a window changes size.
+hl.curve("veyraZoom", { type = "bezier", points = {{0.4, 0}, {0.2, 1}} })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.2, bezier = "veyraZoom" })
 hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.8, bezier = "default", style = "popin 94%" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.4, bezier = "default", style = "popin 96%" })
 hl.animation({ leaf = "layers", enabled = true, speed = 1.6, bezier = "default", style = "fade" })
@@ -53,7 +56,8 @@ hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind("Print", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " screen"))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " area"))
 
-hl.bind("SUPER + Up", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + Up", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+hl.bind("SUPER + SHIFT + Up", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 hl.bind("ALT + F4", hl.dsp.window.close())
 hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"))
