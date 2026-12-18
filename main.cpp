@@ -81,14 +81,20 @@ public:
         if(ok) menu.hide();
         return message;
     }
-    Q_INVOKABLE void calendar(){
-        toggleQuick();
-        if(quick.isVisible()) quick.rootObject()->setProperty("page",QString("calendar"));
-    }
-    Q_INVOKABLE void toggleQuick(){
-        if(quick.isVisible()){ quick.hide(); return; }
-        menu.hide(); tasks.hide();
-        quick.rootObject()->setProperty("page",QString("main"));
+    Q_INVOKABLE void calendar(){ showQuickPage("calendar"); }
+    Q_INVOKABLE void toggleQuick(){ showQuickPage("main"); }
+    Q_INVOKABLE void togglePower(){ showQuickPage("power"); }
+
+    void showQuickPage(const QString &page){
+        auto *content = quick.rootObject();
+        if(quick.isVisible() && content->property("page").toString() == page){
+            quick.hide();
+            return;
+        }
+        menu.hide();
+        tasks.hide();
+        content->setProperty("pending", QString());
+        content->setProperty("page", page);
         status.refresh();
         quick.show();
     }

@@ -50,6 +50,14 @@ Canvas {
             c.fillRect(22,10,1.5,4)
             c.fillStyle=charging?"#64ebbb":(value<=15?"#ff8b89":ink)
             c.fillRect(3.5,9,14*value/100,6)
+        } else if (kind === "power") {
+            c.beginPath()
+            c.arc(12,13,7.5,-Math.PI/3,Math.PI*4/3)
+            c.stroke()
+            c.beginPath()
+            c.moveTo(12,3)
+            c.lineTo(12,12)
+            c.stroke()
         } else {
             c.beginPath(); c.roundedRect(1.5,5,21,14,2,2); c.stroke()
             for(let x=5;x<21;x+=3.5){
