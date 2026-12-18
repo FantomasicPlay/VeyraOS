@@ -1,6 +1,6 @@
 import QtQuick
 Rectangle {
-    radius: 24
+    radius: 10
     border.color: "#879cafff"
     gradient: Gradient {
         GradientStop { position: 0; color: "#fb253253" }

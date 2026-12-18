@@ -17,7 +17,7 @@ Glass {
         id: query; x: 20; y: 20; height: 44; width: parent.width-40
         placeholderText: "Поиск приложений"; focus: true
         color: "white"; placeholderTextColor: "#becce9"; leftPadding: 16; font.pixelSize: 16
-        background: Rectangle { radius: 21; color: "#55061128"; border.color: "#99aca1ff" }
+        background: Rectangle { radius: 7; color: "#55061128"; border.color: "#99aca1ff" }
         onAccepted: if(menu.matches.length) menu.run(menu.matches[0].key)
     }
     GridView {
