@@ -29,9 +29,7 @@ for _, namespace in ipairs({"veyra-panel", "veyra-menu", "veyra-quick", "veyra-t
 end
 
 hl.on("hyprland.start", function()
-    hl.exec_cmd("swaybg -m fill -i " .. quote(root .. "/Earth-Starlink.png"))
-    hl.exec_cmd(quote(root .. "/build/veyra"))
-    hl.exec_cmd("foot")
+    hl.exec_cmd("python3 " .. quote(root .. "/session.py") .. " start")
     hl.exec_cmd("lxqt-policykit-agent")
 end)
 
@@ -42,3 +40,12 @@ hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 hl.bind("Print", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " screen"))
 hl.bind("SHIFT + Print", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " area"))
+
+hl.bind("ALT + F4", hl.dsp.window.close())
+hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"))
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " up"))
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " down"))

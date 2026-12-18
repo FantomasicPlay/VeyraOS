@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import shutil
+import shlex
 import signal
 import subprocess as sp
 import sys
@@ -74,7 +75,7 @@ def update():
     run("cmake", "--build", "build", "-j", "2")
     if not BIN.is_file() or not os.access(BIN, os.X_OK):
         sys.exit("Нет исполняемого файла build/veyra.")
-    run(sys.executable, "veyra-theme.py")
+    run(sys.executable, "veyra-theme.py", "--update")
     stop_previous()
     start()
 
@@ -88,7 +89,34 @@ fi
 # <<< Veyra tty1 <<<
 """
 
-def login(undo=False):
+# Preserve the original managed block for upgrades from 0.5.
+LABWC_LOGIN = LOGIN.replace(b"    exec labwc", b"    exec labwc # Veyra classic")
+GLASS_LOGIN = LOGIN.replace(
+    b"    exec labwc",
+    b"    python3 " + os.fsencode(shlex.quote(str(ROOT / "veyra.py"))) +
+    b" glass-preview && exit 0\n    exec labwc",
+)
+
+
+def prepare_glass():
+    packages = {"start-hyprland": "hyprland", "foot": "foot", "swaybg": "swaybg"}
+    missing = [pkg for cmd, pkg in packages.items() if not shutil.which(cmd)]
+    if missing:
+        print("Для стекла нужны пакеты:", *missing, flush=True)
+        run("sudo", "pacman", "-S", "--needed", *missing)
+    if not all(shutil.which(cmd) for cmd in packages) or not (ROOT / "preview/hyprland.lua").is_file():
+        sys.exit("Проверь установку Hyprland и файл preview/hyprland.lua.")
+    if os.getenv("WAYLAND_DISPLAY"):
+        run(str(BIN), "--check-ui")
+
+
+def migrate_glass():
+    profile = Path.home() / ".bash_profile"
+    if profile.is_file() and not profile.is_symlink() and LOGIN in profile.read_bytes():
+        login(mode="glass")
+
+
+def login(undo=False, mode=None):
     import re, tempfile
     if os.geteuid()==0 or Path(os.environ.get("SHELL","")).name!="bash":
         sys.exit("Запусти от обычного пользователя с Bash.")
@@ -96,13 +124,29 @@ def login(undo=False):
     if profile.is_symlink() or not profile.is_file() or profile.stat().st_uid!=os.getuid():
         sys.exit("Нужен обычный файл ~/.bash_profile текущего пользователя.")
     old=profile.read_bytes()
-    if old.count(LOGIN)==1:
-        if not undo:
+    managed = [block for block in (LOGIN, LABWC_LOGIN, GLASS_LOGIN) if block in old]
+    if managed:
+        if len(managed) != 1 or old.count(b"# >>> Veyra tty1 >>>") != 1:
+            sys.exit("Найдено несколько блоков Veyra. Проверь ~/.bash_profile.")
+        current = managed[0]
+        if undo:
+            replacement = b""
+        elif mode == "glass":
+            replacement = GLASS_LOGIN
+        elif mode == "classic":
+            replacement = LABWC_LOGIN
+        else:
             print("Автозапуск уже включён.")
             return
-        new=old.replace(LOGIN,b"",1)
+        if current == replacement:
+            print("Этот вариант уже выбран.")
+            return
+        new = old.replace(current, replacement, 1)
     elif b"Veyra tty1" in old:
         sys.exit("Блок Veyra изменён вручную. Проверь ~/.bash_profile.")
+    elif mode == "classic":
+        print("Автозапуск Hyprland не настроен.")
+        return
     elif undo:
         print("Автозапуск уже отключён.")
         return
@@ -111,7 +155,9 @@ def login(undo=False):
             sys.exit("В ~/.bash_profile уже есть запуск графической сессии.")
         if not shutil.which("labwc") or not BIN.is_file():
             sys.exit("Сначала установи Labwc и выполни veyra update.")
-        new=old+LOGIN
+        new=old+(GLASS_LOGIN if mode == "glass" else LOGIN)
+    if mode == "glass":
+        prepare_glass()
     sp.run(["bash","--noprofile","--norc","-n"],input=new,check=True)
     with tempfile.NamedTemporaryFile(dir=profile.parent,delete=False) as t:
         t.write(new)
@@ -128,7 +174,12 @@ def login(undo=False):
         os.replace(tmp,profile)
     finally:
         tmp.unlink(missing_ok=True)
-    print("Автозапуск отключён." if undo else "После входа на tty1 запустится Labwc. Отмена: veyra login --undo")
+    if undo:
+        print("Автозапуск отключён.")
+    elif mode == "glass":
+        print("После входа на tty1 запустится Veyra с размытием. Откат: veyra rollback")
+    else:
+        print("После входа на tty1 запустится Labwc. Включить стекло: veyra glass")
 
 def glass_preview():
     if os.geteuid() == 0 or os.getenv("WAYLAND_DISPLAY") or os.getenv("DISPLAY") or os.getenv("SSH_CONNECTION"):
@@ -144,6 +195,12 @@ def glass_preview():
 
 
 def main():
+    if sys.argv[1:] in (["rollback"], ["glass"]):
+        try:
+            login(mode="classic" if sys.argv[1] == "rollback" else "glass")
+        except (OSError, sp.CalledProcessError) as err:
+            sys.exit(f"Ошибка переключения сессии: {err}")
+        return
     if sys.argv[1:] == ["glass-preview"]:
         try:
             glass_preview()
@@ -158,9 +215,9 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass-preview")
+        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass | rollback | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
-        sys.exit("Запусти в терминале Labwc без sudo.")
+        sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl
     with (Path(os.environ["XDG_RUNTIME_DIR"]) / "veyra-update.lock").open("a") as lock:
         try:

@@ -149,17 +149,30 @@ def undo():
 if __name__=="__main__":
     if hasattr(os,"geteuid") and os.geteuid()==0:
         sys.exit("Run without sudo.")
-    if sys.argv[1:] not in ([],["--undo"]):
+    if sys.argv[1:] not in ([],["--undo"],["--update"]):
         sys.exit("Usage: python veyra-theme.py [--undo]")
     config.mkdir(parents=True,exist_ok=True)
     if rc.is_symlink():
         sys.exit("rc.xml is a symbolic link. No changes made.")
-    if len(sys.argv)>1:
+    if sys.argv[1:] == ["--undo"]:
         undo()
     else:
         install()
-    if shutil.which("labwc") and os.getenv("WAYLAND_DISPLAY"):
+    if os.getenv("VEYRA_GLASS_PREVIEW"):
+        print("Сессия Hyprland активна.")
+    elif shutil.which("labwc") and os.getenv("WAYLAND_DISPLAY"):
         subprocess.run(["labwc","-r"],check=True)
     else:
         print("Run labwc -r inside Labwc.")
+    # The 0.5 updater invokes this freshly pulled file without arguments.
+    updating = sys.argv[1:] == ["--update"]
+    if not sys.argv[1:] and os.getenv("WAYLAND_DISPLAY"):
+        try:
+            parent = Path(f"/proc/{os.getppid()}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+            updating = len(parent) >= 2 and parent[-1] == b"update" and Path(os.fsdecode(parent[-2])).name == "veyra.py"
+        except OSError:
+            updating = False
+    if updating:
+        import veyra
+        veyra.migrate_glass()
     print("OK")
