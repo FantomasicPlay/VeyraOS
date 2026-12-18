@@ -70,8 +70,8 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent; anchors.margins: 4; radius: 7
-                color: point.hovered ? "#374b70" : "#101c32"
-                border.color: card.win.active ? "#65d9ff" : "#34496c"
+                color: point.hovered ? "#995b457f" : "#85180f2c"
+                border.color: card.win.active ? "#c6aaff" : "#665d4a84"
                 HoverHandler { id: point }
                 MouseArea {
                     anchors.fill: parent
@@ -118,8 +118,8 @@ Item {
         property string symbol
         signal chosen()
         width: parent.width; height: 38; radius: 6
-        color: area.containsMouse ? "#374c73" : "transparent"
-        Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: parent.symbol; color: "#72dafa" }
+        color: area.containsMouse ? "#98594480" : "transparent"
+        Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: parent.symbol; color: "#d1b5ff" }
         Text {
             x: 38; width: parent.width-46; anchors.verticalCenter: parent.verticalCenter
             text: parent.label; textFormat: Text.PlainText
@@ -147,7 +147,7 @@ Item {
                 onChosen: root.activate(win.id)
             }
         }
-        Rectangle { width: parent.width; height: 1; color: "#475c7c" }
+        Rectangle { width: parent.width; height: 1; color: "#725f91" }
         ActionRow {
             label: "Новое окно"; symbol: "+"; enabled: !!root.app.key
             onChosen: {

@@ -17,7 +17,7 @@ Glass {
         id: query; x: 20; y: 20; height: 44; width: parent.width-40
         placeholderText: "Поиск приложений"; focus: true
         color: "white"; placeholderTextColor: "#becce9"; leftPadding: 16; font.pixelSize: 16
-        background: Rectangle { radius: 7; color: "#55061128"; border.color: "#99aca1ff" }
+        background: Rectangle { radius: 7; color: "#6616092b"; border.color: "#94c7a6ff" }
         onAccepted: if(menu.matches.length) menu.run(menu.matches[0].key)
     }
     GridView {
@@ -49,8 +49,8 @@ Glass {
         onClicked: backend.openMenuPower()
         background: Rectangle {
             radius: 7
-            color: powerButton.down ? "#4c8db9e4" : powerButton.hovered || powerButton.visualFocus ? "#347faad9" : "#205c83b1"
-            border.color: "#607c9fcd"
+            color: powerButton.down ? "#639e78ed" : powerButton.hovered || powerButton.visualFocus ? "#49bf9eff" : "#309978cb"
+            border.color: "#66c4a4fd"
         }
         contentItem: Row {
             spacing: 6

@@ -87,7 +87,7 @@ Glass {
                         width: entry.active ? 23 : (entry.rows.length>1 ? 11 : 5)
                         height: 4; radius: 2
                         visible: entry.rows.length>0
-                        color: entry.active ? "#49dbff" : "#b9c9e6"
+                        color: entry.active ? "#c6a3ff" : "#b9c9e6"
                         Behavior on width { NumberAnimation { duration: 130 } }
                     }
                 }
@@ -98,7 +98,7 @@ Glass {
         id: tray
         anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
         width: statusRow.width + 24; height: 44; radius: 8
-        color: hit.pressed ? "#45538bd0" : hit.containsMouse ? "#267c9bcc" : "transparent"
+        color: hit.pressed ? "#558963c1" : hit.containsMouse ? "#35bc98ef" : "transparent"
         Behavior on color { ColorAnimation { duration: 130 } }
         Row {
             id: statusRow
@@ -130,7 +130,7 @@ Glass {
                 }
             }
             Rectangle {
-                height: 20; width: 1; color: "#54a3b8df"
+                height: 20; width: 1; color: "#54c5afe9"
                 anchors.verticalCenter: parent.verticalCenter; visible: bar.width>640
             }
             Text {
