@@ -2,10 +2,9 @@ import QtQuick
 Glass {
     id: bar
     property string clock
-    property string power
     Timer {
-        interval: 10000; repeat: true; running: true; triggeredOnStart: true
-        onTriggered: { bar.clock=Qt.formatTime(new Date(),"HH:mm"); bar.power=backend.battery() }
+        interval: 1000; repeat: true; running: true; triggeredOnStart: true
+        onTriggered: { bar.clock=Qt.formatTime(new Date(),"HH:mm") }
     }
     Row {
         anchors.centerIn: parent; spacing: 5
@@ -35,7 +34,7 @@ Glass {
         Rectangle { width: 1; height: 30; y: 8; color: "#66bccaff" }
         ListView {
             id: strip
-            width: Math.min(count * 51, Math.max(51, bar.width - 420))
+            width: Math.min(count * 51, Math.max(51, bar.width - 2*tray.width - 185))
             height: 46
             orientation: ListView.Horizontal
             clip: true
@@ -95,9 +94,62 @@ Glass {
             }
         }
     }
-    Text {
-        anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter }
-        text: (bar.width>660 ? bar.power+"    " : "")+bar.clock
-        color: "white"; font.pixelSize: 16
+    Rectangle {
+        id: tray
+        anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
+        width: statusRow.width + 24; height: 44; radius: 8
+        color: hit.pressed ? "#45538bd0" : hit.containsMouse ? "#267c9bcc" : "transparent"
+        Behavior on color { ColorAnimation { duration: 130 } }
+        Row {
+            id: statusRow
+            anchors.centerIn: parent; spacing: 12
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: tasks.layoutCode; visible: bar.width>640
+                color: "#deebff"; font.pixelSize: 13; font.weight: Font.DemiBold
+            }
+            StatusIcon {
+                kind: "wifi"; value: systemInfo.strength
+                off: systemInfo.radio!==1; visible: bar.width>535
+            }
+            StatusIcon {
+                kind: "audio"; value: systemInfo.volume
+                off: systemInfo.muted; visible: bar.width>535
+                ink: value<0 ? "#889abc" : "#eef6ff"
+            }
+            Row {
+                spacing: 5; visible: systemInfo.charge>=0 && bar.width>440
+                StatusIcon {
+                    kind: "battery"; value: systemInfo.charge
+                    charging: systemInfo.powerState==="Charging"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: systemInfo.charge+"%"; color: "white"; font.pixelSize: 14
+                    visible: bar.width>780
+                }
+            }
+            Rectangle {
+                height: 20; width: 1; color: "#54a3b8df"
+                anchors.verticalCenter: parent.verticalCenter; visible: bar.width>640
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: bar.clock; color: "white"; font.pixelSize: 16
+            }
+        }
+        MouseArea {
+            id: hit; anchors.fill: parent; hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            onClicked: event => {
+                if(event.button===Qt.MiddleButton) systemInfo.mute()
+                else backend.toggleQuick()
+            }
+            onWheel: event => {
+                if(systemInfo.volume>=0 && event.angleDelta.y)
+                    systemInfo.setVolume(systemInfo.volume + 3*Math.sign(event.angleDelta.y))
+            }
+        }
     }
 }

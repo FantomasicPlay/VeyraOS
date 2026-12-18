@@ -7,6 +7,7 @@
 #include <QStandardPaths>
 #include <algorithm>
 #include "Tasks.hpp"
+#include "SystemStatus.hpp"
 
 class Icons : public QQuickImageProvider {
 public:
@@ -24,7 +25,8 @@ class Shell : public QObject {
     Q_OBJECT
 public:
     Tasks tasks;
-    QQuickView menu, panel, popup;
+    SystemStatus status;
+    QQuickView menu, panel, popup, quick;
     QVariantList apps, pins;
     Shell() {
         GList *list = g_app_info_get_all();
@@ -50,6 +52,7 @@ public:
         tasks.init(pins,apps);
     }
     Q_INVOKABLE void toggle() {
+        quick.hide();
         tasks.hide();
         if(menu.isVisible()) menu.hide(); else menu.show();
     }
@@ -78,13 +81,34 @@ public:
         if(ok) menu.hide();
         return message;
     }
-    Q_INVOKABLE QString battery() {
-        QDir d("/sys/class/power_supply");
-        for(QString dev:d.entryList({"BAT*"},QDir::Dirs | QDir::System)) {
-            QFile f(d.filePath(dev+"/capacity"));
-            if(f.open(QIODevice::ReadOnly)) return QString::fromLatin1(f.readAll().trimmed())+"%";
-        }
-        return {};
+    Q_INVOKABLE void toggleQuick(){
+        if(quick.isVisible()){ quick.hide(); return; }
+        menu.hide(); tasks.hide();
+        status.refresh();
+        quick.show();
+    }
+    bool setupQuick(){
+        using W=LayerShellQt::Window;
+        quick.setColor(Qt::transparent);
+        quick.setResizeMode(QQuickView::SizeRootObjectToView);
+        auto layer=W::get(&quick);
+        layer->setScope("veyra-quick");
+        layer->setLayer(W::LayerOverlay);
+        layer->setAnchors(QFlags<W::Anchor>{W::AnchorBottom,W::AnchorRight});
+        layer->setExclusiveZone(-1);
+        layer->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
+        quick.rootContext()->setContextProperty("systemInfo",&status);
+        quick.rootContext()->setContextProperty("tasks",&tasks);
+        quick.rootContext()->setContextProperty("backend",this);
+        auto resize=[this,layer]{
+            auto size=panel.screen()->geometry().size();
+            quick.resize(size);
+            layer->setDesiredSize(size);
+        };
+        resize();
+        connect(panel.screen(),&QScreen::geometryChanged,&quick,resize);
+        quick.setSource(QUrl("qrc:/QuickSettings.qml"));
+        return quick.status()==QQuickView::Ready;
     }
     bool setupPopup() {
         using W=LayerShellQt::Window;
@@ -101,6 +125,7 @@ public:
         popup.rootContext()->setContextProperty("backend",this);
         connect(&tasks,&Tasks::dismissed,this,[this]{popup.hide();});
         connect(&tasks,&Tasks::openGroup,this,[this,layer](QString k,bool context,int x){
+            quick.hide();
             menu.hide();
             auto screen=panel.screen()->geometry().size();
             int count=0;
@@ -131,6 +156,7 @@ public:
         layer->setMargins(QMargins(0,0,0,bar?10:80));
         layer->setKeyboardInteractivity(bar?W::KeyboardInteractivityNone:W::KeyboardInteractivityExclusive);
         v.engine()->addImageProvider("theme",new Icons);
+        v.rootContext()->setContextProperty("systemInfo",&status);
         v.rootContext()->setContextProperty("tasks",&tasks);
         v.rootContext()->setContextProperty("backend",this);
         v.rootContext()->setContextProperty("programs",apps);
@@ -154,8 +180,9 @@ int main(int argc,char **argv){
     if(!app.platformName().startsWith("wayland")) return 1;
     QIcon::setThemeName("Papirus-Dark");
     Shell shell;
-    if(!shell.setupPopup() || !shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
+    if(!shell.setupQuick() || !shell.setupPopup() || !shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
     if(app.arguments().contains("--check-ui")) return 0;
+    shell.status.start();
     shell.panel.show();
     qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
     // Only child applications use qt6ct. Respect a user-selected platform theme.

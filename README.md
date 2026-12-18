@@ -1,11 +1,22 @@
-# Veyra Shell 0.3 · Arch Linux, Labwc
+# Veyra Shell 0.4 · Arch Linux, Labwc
 
-Для обновления из версии 0.2 в терминале Labwc
+Для обновления из версии 0.3 в терминале Labwc
 
-    sudo pacman -S --needed wayland wayland-protocols wlr-protocols grim
+    sudo pacman -S --needed libxkbcommon
+    # Для звука через PipeWire нужен wpctl из wireplumber
     veyra update
 
 Если псевдоним ещё не настроен, в папке проекта выполни `python veyra.py update`. Перед перезапуском сборка в сеансе Wayland проверяет загрузку QML. Журнал запуска находится в `build/veyra.log`.
+
+## Быстрые настройки
+
+Нажми на правый блок панели. Щелчок вне карточки, крестик или Esc закрывают настройки.
+
+- Wi-Fi использует NetworkManager. Нажатие на плитку переключает радиомодуль и может прервать подключение. Стрелка открывает nmtui в Foot.
+- Громкость управляется через wpctl и текущий выход PipeWire. Колесо над правым блоком меняет громкость на 3%, средняя кнопка включает или отключает звук. Если выход не найден, проверь `wpctl get-volume @DEFAULT_SINK@`.
+- Для индикатора раскладки Veyra читает карту клавиатуры XKB и события группы Wayland. На некоторых версиях композитора изменения могут приходить с задержкой. Сочетания клавиш не меняются.
+- Заряд и статус питания берутся из sysfs для первой системной батареи.
+- Верхние углы окон с оформлением Labwc имеют радиус 11 пикселей. Клиентские декорации приложений задаются самими приложениями.
 
 ## Панель
 
@@ -21,7 +32,7 @@
 
 В терминале Foot внутри Labwc выполни
 
-    sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg layer-shell-qt glib2 papirus-icon-theme swaybg wayland wayland-protocols wlr-protocols grim qt6ct python
+    sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg layer-shell-qt glib2 papirus-icon-theme swaybg wayland wayland-protocols wlr-protocols grim qt6ct python libxkbcommon networkmanager foot
     bash run.sh
 
 Сценарий собирает проект в build и запускает панель. Для выхода нажми Ctrl+C в том же терминале. Системные файлы и автозапуск сценарий не меняет.

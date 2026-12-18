@@ -1,6 +1,8 @@
 #pragma once
 #include <QtCore>
 #include <cstring>
+#include <unistd.h>
+#include <xkbcommon/xkbcommon.h>
 #include <QImage>
 #include <wayland-client.h>
 #include "veyra-wlr.h"
@@ -10,6 +12,7 @@
 class Tasks : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList groups READ groups NOTIFY changed)
+    Q_PROPERTY(QString layoutCode READ layoutCode NOTIFY layoutChanged)
     using Handle = zwlr_foreign_toplevel_handle_v1;
     using Ext = ext_foreign_toplevel_handle_v1;
     struct Window {
@@ -23,6 +26,65 @@ class Tasks : public QObject {
     };
     wl_display *display = nullptr;
     wl_seat *seat = nullptr;
+    wl_keyboard *keyboard = nullptr;
+    QStringList layouts;
+    QString language = QStringLiteral("—");
+    uint32_t groupIndex = 0;
+
+    void selectLayout(uint32_t index){
+        groupIndex=index;
+        const QString label=layouts.value(int(index), QStringLiteral("—"));
+        if(label!=language){ language=label; emit layoutChanged(); }
+    }
+    void readMap(uint32_t format,int fd,uint32_t size){
+        QFile file;
+        if(!file.open(fd,QIODevice::ReadOnly,QFileDevice::AutoCloseHandle)){
+            ::close(fd); return;
+        }
+        if(format!=WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || !size || size>16*1024*1024) return;
+        if(!file.seek(0)) return;
+        QByteArray bytes=file.read(size);
+        if(bytes.isEmpty()) return;
+        auto ctx=xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+        if(!ctx) return;
+        auto map=xkb_keymap_new_from_string(ctx,bytes.constData(),XKB_KEYMAP_FORMAT_TEXT_V1,XKB_KEYMAP_COMPILE_NO_FLAGS);
+        if(map){
+            layouts.clear();
+            for(xkb_layout_index_t i=0;i<xkb_keymap_num_layouts(map);++i){
+                auto name=QString::fromUtf8(xkb_keymap_layout_get_name(map,i)).trimmed();
+                QString label=name.left(2).toUpper();
+                if(name.startsWith("English")) label="EN";
+                if(name.startsWith("Russian")) label="RU";
+                if(name.startsWith("German")) label="DE";
+                if(name.startsWith("Ukrainian")) label="UA";
+                layouts.append(label.isEmpty()?QString::number(i+1):label);
+            }
+            xkb_keymap_unref(map);
+            selectLayout(groupIndex);
+        }
+        xkb_context_unref(ctx);
+    }
+    void capabilities(uint32_t caps){
+        if(!(caps & WL_SEAT_CAPABILITY_KEYBOARD)){
+            if(keyboard) wl_keyboard_destroy(keyboard);
+            keyboard=nullptr; layouts.clear(); selectLayout(0); return;
+        }
+        if(keyboard) return;
+        static const wl_keyboard_listener listener {
+            [](void*p,wl_keyboard*,uint32_t format,int32_t fd,uint32_t size){
+                static_cast<Tasks*>(p)->readMap(format,fd,size);
+            },
+            [](void*,wl_keyboard*,uint32_t,wl_surface*,wl_array*){},
+            [](void*,wl_keyboard*,uint32_t,wl_surface*){},
+            [](void*,wl_keyboard*,uint32_t,uint32_t,uint32_t,uint32_t){},
+            [](void*p,wl_keyboard*,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t group){
+                static_cast<Tasks*>(p)->selectLayout(group);
+            },
+            [](void*,wl_keyboard*,int32_t,int32_t){}
+        };
+        keyboard=wl_seat_get_keyboard(seat);
+        wl_keyboard_add_listener(keyboard,&listener,this);
+    }
     QMap<int,Window*> windows;
     QVariantList pinned, programs, items;
     int serial = 0;
@@ -92,7 +154,7 @@ class Tasks : public QObject {
         if(!strcmp(name,"wl_seat") && !t->seat){
             t->seat=static_cast<wl_seat*>(wl_registry_bind(r,id,&wl_seat_interface,1));
             static const wl_seat_listener listener {
-                [](void*,wl_seat*,uint32_t){}, [](void*,wl_seat*,const char*){}
+                [](void*p,wl_seat*,uint32_t caps){static_cast<Tasks*>(p)->capabilities(caps);}, [](void*,wl_seat*,const char*){}
             };
             wl_seat_add_listener(t->seat,&listener,t);
         } else if(!strcmp(name,"zwlr_foreign_toplevel_manager_v1")){
@@ -172,6 +234,7 @@ class Tasks : public QObject {
         return {};
     }
 public:
+    QString layoutCode() const { return language; }
     QVariantList groups() const { return items; }
     void init(QVariantList pins,QVariantList all){
         pinned=pins; programs=all;
@@ -261,6 +324,7 @@ public:
         p->start("grim",{"-T",token,"-t","ppm","-"});
     }
 signals:
+    void layoutChanged();
     void changed();
     void openGroup(QString group,bool context,int x);
     void dismissed();

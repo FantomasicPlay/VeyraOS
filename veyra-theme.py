@@ -110,7 +110,7 @@ def install():
             node=child if child is not None else ET.SubElement(node,ns+key)
         node.text=value
     put("theme/name","Veyra-Orbit")
-    put("theme/cornerRadius","9")
+    put("theme/cornerRadius","11")
     put("theme/titlebar/layout",":iconify,max,close")
     put("theme/titlebar/showTitle","yes")
     ET.indent(root)
