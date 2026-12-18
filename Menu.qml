@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 Glass {
     id: menu
+    animateOpening: true
     property var matches: programs.filter(a=>(a.name+" "+a.key).toLowerCase().includes(query.text.trim().toLowerCase()))
     function run(idString) { errorLabel.text=backend.launch(idString) }
     Connections {

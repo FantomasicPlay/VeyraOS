@@ -15,14 +15,14 @@ theme = data/"themes/Veyra-Orbit/labwc"
 style = """border.width: 1
 window.titlebar.padding.width: 8
 window.titlebar.padding.height: 4
-window.active.border.color: #466288
-window.inactive.border.color: #273549
+window.active.border.color: #76618e
+window.inactive.border.color: #42394c
 window.active.title.bg: Solid
 window.inactive.title.bg: Solid
-window.active.title.bg.color: #14243af5
-window.inactive.title.bg.color: #101a2bf5
+window.active.title.bg.color: #281f39f5
+window.inactive.title.bg.color: #1c1725f5
 window.active.label.text.color: #f3f7ff
-window.inactive.label.text.color: #a4b4cb
+window.inactive.label.text.color: #b7abc4
 window.label.text.justify: Center
 window.button.width: 24
 window.button.height: 24
@@ -46,19 +46,23 @@ palette = qt_dir / "colors/Veyra-Orbit.conf"
 qt_marker = config / "veyra-qt6ct.saved"
 
 
-def qt_files():
+def qt_files(legacy=False):
     # QPalette roles from WindowText through Accent.
     colors = ("ecf3ff 20314b 456080 344c69 0a1220 293e58 ecf3ff ffffff "
               "ecf3ff 101b2c 17243a 060c17 245e91 ffffff 69ccff b49aff "
               "142137 000000 223551 f4f8ff 93a8c3 65caff").split()
+    if not legacy:
+        colors = ("eee8f5 322742 6d5b81 534465 130f1b 3f334f eee8f5 ffffff "
+                  "eee8f5 1b1624 241c31 0d0a12 644586 ffffff c7a3ff b49aff "
+                  "211a2d 000000 3b2e4d f4eefb a99ab8 c3a2eb").split()
     rows = ["[ColorScheme]"]
     for state in ("active", "inactive", "disabled"):
         values = colors.copy()
         if state != "active":
-            values[12] = "324865"
+            values[12] = "324865" if legacy else "4c3b60"
         if state == "disabled":
             for i in (0, 6, 8, 13, 14, 15, 20):
-                values[i] = "8294ac"
+                values[i] = "8294ac" if legacy else "93869e"
         rows.append(state + "_colors=" + ", ".join("#ff" + c for c in values))
     appearance = ("[Appearance]\nstyle=Fusion\nicon_theme=Papirus-Dark\n"
                   f"custom_palette=true\ncolor_scheme_path={palette}\n")
@@ -67,16 +71,25 @@ def qt_files():
 
 def configure_qt(restore=False):
     conf, scheme = qt_files()
+    _, legacy_scheme = qt_files(legacy=True)
+    owns_palette = (
+        all(p.is_file() and not p.is_symlink() for p in (qt_marker, qt_conf, palette))
+        and qt_marker.read_bytes() == conf
+        and qt_conf.read_bytes() == conf
+    )
     if restore:
         if qt_marker.is_file() and qt_marker.read_bytes() == conf:
             if qt_conf.is_file() and qt_conf.read_bytes() == conf:
                 qt_conf.unlink()
-                if palette.is_file() and palette.read_bytes() == scheme:
+                if palette.is_file() and palette.read_bytes() in (scheme, legacy_scheme):
                     palette.unlink()
             qt_marker.unlink()
         return
     if not shutil.which("qt6ct"):
         print("Orbit: install qt6ct for dark Qt applications.")
+        return
+    if owns_palette and palette.read_bytes() == legacy_scheme:
+        write(palette, scheme)
         return
     if any(p.exists() or p.is_symlink() for p in (qt_conf, palette)):
         if not qt_marker.exists():
@@ -124,7 +137,7 @@ def install():
         for state in ("active","inactive"):
             for hover in ("","_hover"):
                 opacity="1" if hover or state=="active" else "0.55"
-                glyph=f'<path d="{path}" stroke="#111a2a" fill="none" stroke-width="1.6" stroke-linecap="round"/>' if hover else ""
+                glyph=f'<path d="{path}" stroke="#1c1725" fill="none" stroke-width="1.6" stroke-linecap="round"/>' if hover else ""
                 svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="{color}" opacity="{opacity}"/>{glyph}</svg>'
                 write(theme/f"{name}{hover}-{state}.svg",svg.encode())
     if not saved.exists() and rc.exists():

@@ -44,6 +44,7 @@ Item {
     }
     Glass {
         id: card
+        animateOpening: true
         width: Math.min(382,root.width-24); height: 454
         radius: 13
         x: root.fromMenu ? Math.round((root.width-width)/2) : root.width-width-12

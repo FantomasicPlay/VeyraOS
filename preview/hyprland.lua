@@ -6,6 +6,12 @@ end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.config({
     input = { kb_layout = "us,ru", kb_options = "grp:alt_shift_toggle" },
+    general = {
+        col = {
+            active_border = "rgba(aa8fd9e6)",
+            inactive_border = "rgba(484054cc)",
+        },
+    },
     decoration = {
         rounding = 10,
         blur = {
@@ -18,6 +24,9 @@ hl.config({
         },
     },
 })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 1.8, curve = "default", style = "popin 94%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.4, curve = "default", style = "popin 96%" })
+hl.animation({ leaf = "layers", enabled = true, speed = 1.6, curve = "default", style = "fade" })
 hl.window_rule({ match = { class = ".*" }, float = true })
 
 for _, namespace in ipairs({"veyra-panel", "veyra-menu", "veyra-quick", "veyra-tasks"}) do

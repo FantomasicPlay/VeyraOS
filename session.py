@@ -11,9 +11,9 @@ BEFORE=CONFIG/"autostart.before-veyra"
 STAMP=CONFIG/"autostart.veyra-applied"
 MAKO=CONFIG/"veyra-mako.conf"
 STYLE="""font=Sans 11
-background-color=#15233bf5
+background-color=#221a33f5
 text-color=#ecf3ff
-border-color=#5584adbf
+border-color=#a98bc4bf
 border-radius=11
 border-size=1
 width=340
