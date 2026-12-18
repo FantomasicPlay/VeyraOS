@@ -39,6 +39,54 @@ def write(path, content):
         f.write(content)
     os.replace(f.name,path)
 
+qt_dir = config.parent / "qt6ct"
+qt_conf = qt_dir / "qt6ct.conf"
+palette = qt_dir / "colors/Veyra-Orbit.conf"
+qt_marker = config / "veyra-qt6ct.saved"
+
+
+def qt_files():
+    # QPalette roles from WindowText through Accent.
+    colors = ("ecf3ff 20314b 456080 344c69 0a1220 293e58 ecf3ff ffffff "
+              "ecf3ff 101b2c 17243a 060c17 245e91 ffffff 69ccff b49aff "
+              "142137 000000 223551 f4f8ff 93a8c3 65caff").split()
+    rows = ["[ColorScheme]"]
+    for state in ("active", "inactive", "disabled"):
+        values = colors.copy()
+        if state != "active":
+            values[12] = "324865"
+        if state == "disabled":
+            for i in (0, 6, 8, 13, 14, 15, 20):
+                values[i] = "8294ac"
+        rows.append(state + "_colors=" + ", ".join("#ff" + c for c in values))
+    appearance = ("[Appearance]\nstyle=Fusion\nicon_theme=Papirus-Dark\n"
+                  f"custom_palette=true\ncolor_scheme_path={palette}\n")
+    return appearance.encode(), ("\n".join(rows) + "\n").encode()
+
+
+def configure_qt(restore=False):
+    conf, scheme = qt_files()
+    if restore:
+        if qt_marker.is_file() and qt_marker.read_bytes() == conf:
+            if qt_conf.is_file() and qt_conf.read_bytes() == conf:
+                qt_conf.unlink()
+                if palette.is_file() and palette.read_bytes() == scheme:
+                    palette.unlink()
+            qt_marker.unlink()
+        return
+    if not shutil.which("qt6ct"):
+        print("Orbit: install qt6ct for dark Qt applications.")
+        return
+    if any(p.exists() or p.is_symlink() for p in (qt_conf, palette)):
+        if not qt_marker.exists():
+            print("Orbit: keeping existing qt6ct settings.")
+        return
+    palette.parent.mkdir(parents=True, exist_ok=True)
+    write(palette, scheme)
+    write(qt_conf, conf)
+    write(qt_marker, conf)
+
+
 def install():
     if saved.exists() and (not rc.exists() or rc.read_bytes()!=saved.read_bytes()):
         sys.exit("rc.xml changed since install. No changes made.")
@@ -81,6 +129,7 @@ def install():
         write(backup,raw)
     write(saved,result)
     write(rc,result)
+    configure_qt()
 
 def undo():
     if not saved.exists() or not rc.exists() or rc.read_bytes()!=saved.read_bytes():
@@ -90,6 +139,7 @@ def undo():
     else:
         rc.unlink()
     saved.unlink()
+    configure_qt(restore=True)
 
 if __name__=="__main__":
     if hasattr(os,"geteuid") and os.geteuid()==0:
