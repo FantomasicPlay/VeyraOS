@@ -79,13 +79,67 @@ def update():
     start()
 
 
+LOGIN = b"""
+# >>> Veyra tty1 >>>
+if [[ $- == *i* && -z ${SSH_CONNECTION:-} && -z ${DISPLAY:-} && -z ${WAYLAND_DISPLAY:-} ]] &&
+   [[ $(tty) == /dev/tty1 ]] && command -v labwc >/dev/null; then
+    exec labwc
+fi
+# <<< Veyra tty1 <<<
+"""
+
+def login(undo=False):
+    import re, tempfile
+    if os.geteuid()==0 or Path(os.environ.get("SHELL","")).name!="bash":
+        sys.exit("Запусти от обычного пользователя с Bash.")
+    profile=Path.home()/".bash_profile"
+    if profile.is_symlink() or not profile.is_file() or profile.stat().st_uid!=os.getuid():
+        sys.exit("Нужен обычный файл ~/.bash_profile текущего пользователя.")
+    old=profile.read_bytes()
+    if old.count(LOGIN)==1:
+        if not undo:
+            print("Автозапуск уже включён.")
+            return
+        new=old.replace(LOGIN,b"",1)
+    elif b"Veyra tty1" in old:
+        sys.exit("Блок Veyra изменён вручную. Проверь ~/.bash_profile.")
+    elif undo:
+        print("Автозапуск уже отключён.")
+        return
+    else:
+        if re.search(rb"(?m)^[^#\n]*\b(labwc|startx|sway|Hyprland|startplasma-wayland)\b",old):
+            sys.exit("В ~/.bash_profile уже есть запуск графической сессии.")
+        if not shutil.which("labwc") or not BIN.is_file():
+            sys.exit("Сначала установи Labwc и выполни veyra update.")
+        new=old+LOGIN
+    sp.run(["bash","--noprofile","--norc","-n"],input=new,check=True)
+    with tempfile.NamedTemporaryFile(dir=profile.parent,delete=False) as t:
+        t.write(new)
+    tmp=Path(t.name)
+    try:
+        if profile.is_symlink() or profile.read_bytes()!=old:
+            sys.exit("Профиль изменился. Попробуй ещё раз.")
+        if not undo:
+            backup=profile.with_name(".bash_profile.before-veyra")
+            if not backup.exists() and not backup.is_symlink():
+                with open(backup,"xb",opener=lambda p,f: os.open(p,f,0o600)) as b:
+                    b.write(old)
+        shutil.copymode(profile,tmp)
+        os.replace(tmp,profile)
+    finally:
+        tmp.unlink(missing_ok=True)
+    print("Автозапуск отключён." if undo else "После входа на tty1 запустится Labwc. Отмена: veyra login --undo")
+
 def main():
+    if sys.argv[1:] in (["login"],["login","--undo"]):
+        login(len(sys.argv)==3)
+        return
     if sys.argv[1:] in (["splash"],["splash","--undo"],["iso"]):
         script="iso/build.sh" if sys.argv[1]=="iso" else "boot/install.sh"
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | splash [--undo] | iso")
+        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo]")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Labwc без sudo.")
     import fcntl
