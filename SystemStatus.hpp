@@ -35,7 +35,7 @@ class SystemStatus final : public QObject {
     QTimer audioTimer, wifiTimer, powerTimer, clearTimer;
     QHash<QString,QProcess*> running;
     using Reply=std::function<void(bool,QString)>;
-    const QString sink=QStringLiteral("@DEFAULT_SINK@");
+    const QString sink=QStringLiteral("@DEFAULT_AUDIO_SINK@");
 
     void command(QString key,QString program,QStringList args,Reply reply){
         if(running.contains(key)) return;

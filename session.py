@@ -32,10 +32,10 @@ def keys(root,ns):
         kb=ET.SubElement(root,ns+"keyboard")
     if kb.find(ns+"default") is None and kb.find(ns+"keybind") is None:
         ET.SubElement(kb,ns+"default")
-    binds={"XF86AudioRaiseVolume":"wpctl set-volume -l 1 @DEFAULT_SINK@ 5%+",
-           "XF86AudioLowerVolume":"wpctl set-volume @DEFAULT_SINK@ 5%-",
-           "XF86AudioMute":"wpctl set-mute @DEFAULT_SINK@ toggle",
-           "XF86AudioMicMute":"wpctl set-mute @DEFAULT_SOURCE@ toggle",
+    binds={"XF86AudioRaiseVolume":"wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
+           "XF86AudioLowerVolume":"wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+           "XF86AudioMute":"wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+           "XF86AudioMicMute":"wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
            "W-Return":"foot"}
     script="python3 "+shlex.quote(str(ROOT/"session.py"))+" "
     for key,arg in (("XF86MonBrightnessUp","up"),("XF86MonBrightnessDown","down"),

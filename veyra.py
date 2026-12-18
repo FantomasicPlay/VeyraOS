@@ -55,6 +55,11 @@ def stop_previous():
 
 def start():
     with LOG.open("w") as log:
+        if shutil.which("systemctl") and shutil.which("wpctl"):
+            for unit in ("pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"):
+                sp.run(["systemctl", "--user", "--no-block", "start", unit],
+                       stdout=log, stderr=sp.STDOUT, check=False)
+
         def spawn(*args):
             return sp.Popen(args, cwd=ROOT, start_new_session=True,
                             stdin=sp.DEVNULL, stdout=log, stderr=sp.STDOUT)
