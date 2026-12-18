@@ -126,7 +126,7 @@ def migrate_glass():
 
 
 def prepare_genie():
-    result = sp.run([sys.executable, "preview/genie.py", "install"], cwd=ROOT, check=False)
+    result = sp.run([sys.executable, "preview/genie.py", "install", "--update"], cwd=ROOT, check=False)
     if result.returncode:
         print("Genie пока недоступен. Обновление рабочего стола продолжается.", flush=True)
 

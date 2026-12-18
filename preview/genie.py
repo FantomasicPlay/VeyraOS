@@ -28,6 +28,14 @@ def install():
     if result.returncode:
         sys.exit("Genie — не найдены зависимости сборки:\n" +
                  (result.stderr.strip() or result.stdout.strip()))
+    version = sp.check_output(["pkg-config", "--modversion", "hyprland"], text=True).strip()
+    if not re.match(r"^v?0\.56\.2(?:$|[-+])", version):
+        reason = (f"Genie 1.5.2 проверен с Hyprland 0.56.2. Установлена версия {version}. "
+                  "Для неё нужна адаптация плагина к API Hyprland.")
+        if "--update" in sys.argv:
+            print(reason)
+            return
+        sys.exit(reason)
     executable = Path(shutil.which("Hyprland")).stat()
     stamp = f"{REVISION} {executable.st_size} {executable.st_mtime_ns}\n"
     if PLUGIN.is_file() and BUILD_ID.is_file() and BUILD_ID.read_text() == stamp:
@@ -120,7 +128,7 @@ def click(app, title, action, x, y):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["install"]:
+        if sys.argv[1:] in (["install"], ["install", "--update"]):
             install()
         elif len(sys.argv) == 7 and sys.argv[1] == "click":
             sys.exit(0 if click(*sys.argv[2:]) else 1)
