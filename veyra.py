@@ -202,10 +202,10 @@ def glass_preview():
 def main():
     if sys.argv[1:] == ["genie"]:
         try:
-            run(sys.executable, "preview/genie.py", "install")
-        except (OSError, sp.CalledProcessError) as err:
-            sys.exit(f"Genie не включён: {err}")
-        return
+            result = sp.run([sys.executable, "preview/genie.py", "install"], cwd=ROOT)
+        except OSError as err:
+            sys.exit(f"Не удалось запустить установщик Genie: {err}")
+        sys.exit(result.returncode)
     if sys.argv[1:] in (["rollback"], ["glass"]):
         try:
             login(mode="classic" if sys.argv[1] == "rollback" else "glass")

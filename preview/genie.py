@@ -17,20 +17,33 @@ PLUGIN = DATA / "veyra/genie.so"
 def install():
     if not os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
         sys.exit("Запусти veyra genie в сеансе Hyprland.")
-    sp.run(["pkg-config", "--exists", "hyprland"], check=True)
+    missing = [command for command in ("git", "make", "g++", "pkg-config", "hyprctl")
+               if not shutil.which(command)]
+    if missing:
+        sys.exit("Genie — не найдены инструменты: " + ", ".join(missing))
+    result = sp.run(["pkg-config", "--print-errors", "--exists",
+                     "hyprland", "pixman-1", "libdrm", "pangocairo",
+                     "libinput", "wayland-server", "xkbcommon"],
+                    capture_output=True, text=True)
+    if result.returncode:
+        sys.exit("Genie — не найдены зависимости сборки:\n" +
+                 (result.stderr.strip() or result.stdout.strip()))
     PLUGIN.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=PLUGIN.parent) as tmp:
         def git(*args):
             sp.run(["git", "-C", tmp, *args], check=True)
 
+        print("Genie — загрузка исходников", flush=True)
         git("init", "--quiet")
         git("fetch", "--depth=1", UPSTREAM, REVISION)
         git("checkout", "--detach", REVISION)
+        print("Genie — проверка и сборка", flush=True)
         sp.run(["make", "test"], cwd=tmp, check=True)
         sp.run(["make"], cwd=tmp, check=True)
         if PLUGIN.exists():
             sp.run(["hyprctl", "plugin", "unload", str(PLUGIN)], capture_output=True)
         os.replace(Path(tmp) / "genie.so", PLUGIN)
+    print("Genie — загрузка плагина в Hyprland", flush=True)
     result = sp.run(["hyprctl", "plugin", "load", str(PLUGIN)], capture_output=True, text=True)
     if result.returncode or result.stdout.strip() != "ok":
         PLUGIN.unlink(missing_ok=True)
