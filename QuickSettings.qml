@@ -4,6 +4,7 @@ import QtQuick.Controls
 Item {
     id: root
     property string page: "main"
+    property bool fromMenu: false
     property string pending: ""
     property string actionTitle: ""
     property date month: new Date()
@@ -15,8 +16,8 @@ Item {
         systemInfo.powerState==="Full" ? "Заряжено" :
         charging ? "Заряжается" :
         systemInfo.powerState==="Discharging" ? "От батареи" : "Питание"
-    Shortcut { sequence: "Escape"; onActivated: backend.toggleQuick() }
-    MouseArea { anchors.fill: parent; onClicked: backend.toggleQuick() }
+    Shortcut { sequence: "Escape"; onActivated: backend.closeQuick() }
+    MouseArea { anchors.fill: parent; onClicked: backend.closeQuick() }
     component Caption: Text {
         color: "#eff5ff"; font.pixelSize: 14
         elide: Text.ElideRight; textFormat: Text.PlainText
@@ -45,7 +46,8 @@ Item {
         id: card
         width: Math.min(382,root.width-24); height: 454
         radius: 13
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 12; bottomMargin: 80 }
+        x: root.fromMenu ? Math.round((root.width-width)/2) : root.width-width-12
+        anchors { bottom: parent.bottom; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
             x: 20; y: 17; text: root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
@@ -54,7 +56,7 @@ Item {
         ControlButton {
             anchors.right: parent.right; anchors.rightMargin: 16
             y: 12; width: 32; height: 32
-            onInvoked: backend.toggleQuick()
+            onInvoked: backend.closeQuick()
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
         }
         Item {
@@ -88,7 +90,7 @@ Item {
         ControlButton {
             x: card.width-66; y: 58; width: 50; height: 66
             hint: "Выбрать сеть в nmtui"
-            onInvoked: { if(systemInfo.networks()) backend.toggleQuick() }
+            onInvoked: { if(systemInfo.networks()) backend.closeQuick() }
             Caption { anchors.centerIn: parent; font.pixelSize: 25; text: "›" }
         }
         ControlButton {
@@ -174,7 +176,7 @@ Item {
             ControlButton {
                 width: (card.width-42)/2; height: 48
                 Caption { anchors.centerIn: parent; text: "Bluetooth" }
-                onInvoked: { if(systemInfo.bluetooth()) backend.toggleQuick() }
+                onInvoked: { if(systemInfo.bluetooth()) backend.closeQuick() }
             }
             ControlButton {
                 width: (card.width-42)/2; height: 48
@@ -206,7 +208,7 @@ Item {
                 ControlButton {
                     width: (card.width-42)/2; height: 46
                     Caption { anchors.centerIn: parent; text: "Назад" }
-                    onInvoked: root.page="main"
+                    onInvoked: backend.backFromPower()
                 }
                 ControlButton {
                     width: (card.width-42)/2; height: 46; enabled: !!root.pending

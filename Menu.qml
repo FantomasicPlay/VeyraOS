@@ -37,12 +37,33 @@ Glass {
         text: "Ничего не найдено"; color: "#dae0ff"
     }
     Text {
-        id: errorLabel; x: 20; y: parent.height-36; width: parent.width-145
+        id: errorLabel; x: 20; y: parent.height-36; width: powerButton.x-x-12
         color: "#ffbfba"; elide: Text.ElideRight
     }
-    Text {
-        anchors { right: parent.right; bottom: parent.bottom; margins: 18 }
-        text: "Esc   Закрыть"; color: "#c5d3ff"
-        MouseArea { anchors.fill: parent; onClicked: backend.toggle() }
+    Button {
+        id: powerButton
+        anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
+        width: 108; height: 34
+        hoverEnabled: true
+        text: "Питание"
+        onClicked: backend.openMenuPower()
+        background: Rectangle {
+            radius: 7
+            color: powerButton.down ? "#4c8db9e4" : powerButton.hovered || powerButton.visualFocus ? "#347faad9" : "#205c83b1"
+            border.color: "#607c9fcd"
+        }
+        contentItem: Row {
+            spacing: 6
+            StatusIcon {
+                kind: "power"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: 18
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: powerButton.text
+                color: "#eef6ff"; font.pixelSize: 13
+            }
+        }
     }
 }

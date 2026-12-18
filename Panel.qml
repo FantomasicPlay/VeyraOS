@@ -34,7 +34,7 @@ Glass {
         Rectangle { width: 1; height: 30; y: 8; color: "#66bccaff" }
         ListView {
             id: strip
-            width: Math.min(count * 51, Math.max(51, bar.width - 2*(tray.width + powerButton.width + 4) - 185))
+            width: Math.min(count * 51, Math.max(51, bar.width - 2*tray.width - 185))
             height: 46
             orientation: ListView.Horizontal
             clip: true
@@ -96,7 +96,7 @@ Glass {
     }
     Rectangle {
         id: tray
-        anchors { right: powerButton.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
         width: statusRow.width + 24; height: 44; radius: 8
         color: hit.pressed ? "#45538bd0" : hit.containsMouse ? "#267c9bcc" : "transparent"
         Behavior on color { ColorAnimation { duration: 130 } }
@@ -151,26 +151,6 @@ Glass {
                 if(systemInfo.volume>=0 && event.angleDelta.y)
                     systemInfo.setVolume(systemInfo.volume + 3*Math.sign(event.angleDelta.y))
             }
-        }
-    }
-    Rectangle {
-        id: powerButton
-        anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-        width: 40; height: 44; radius: 8
-        color: powerHit.pressed ? "#45538bd0" : powerHit.containsMouse ? "#267c9bcc" : "transparent"
-        Accessible.role: Accessible.Button
-        Accessible.name: "Питание"
-        Accessible.onPressAction: backend.togglePower()
-        StatusIcon {
-            anchors.centerIn: parent
-            kind: "power"
-        }
-        MouseArea {
-            id: powerHit
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: backend.togglePower()
         }
     }
 }

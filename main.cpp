@@ -83,9 +83,18 @@ public:
     }
     Q_INVOKABLE void calendar(){ showQuickPage("calendar"); }
     Q_INVOKABLE void toggleQuick(){ showQuickPage("main"); }
-    Q_INVOKABLE void togglePower(){ showQuickPage("power"); }
+    Q_INVOKABLE void openMenuPower(){ showQuickPage("power", true); }
+    Q_INVOKABLE void closeQuick(){ quick.hide(); }
 
-    void showQuickPage(const QString &page){
+    Q_INVOKABLE void backFromPower(){
+        if(quick.rootObject()->property("fromMenu").toBool()){
+            toggle();
+        } else {
+            showQuickPage("main");
+        }
+    }
+
+    void showQuickPage(const QString &page, bool fromMenu = false){
         auto *content = quick.rootObject();
         if(quick.isVisible() && content->property("page").toString() == page){
             quick.hide();
@@ -94,6 +103,7 @@ public:
         menu.hide();
         tasks.hide();
         content->setProperty("pending", QString());
+        content->setProperty("fromMenu", fromMenu);
         content->setProperty("page", page);
         status.refresh();
         quick.show();
