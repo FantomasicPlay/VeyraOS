@@ -73,7 +73,10 @@ Glass {
                     onClicked: {
                         showTimer.stop()
                         tasks.hide()
-                        if(entry.rows.length) tasks.act(entry.recent,"toggle")
+                        if(entry.rows.length) {
+                            const center=button.mapToItem(bar,button.width/2,button.height/2)
+                            tasks.clickDock(entry.recent,Math.round(center.x),Math.round(center.y))
+                        }
                         else launchApp()
                     }
                     onAlternate: mouseButton => {

@@ -90,6 +90,7 @@ class Tasks : public QObject {
     int serial = 0;
     QTimer refresh, dismiss;
     QSet<QProcess*> captures;
+    QSet<int> geniePending;
     int generation = 0;
     QString current;
     bool listing = false;
@@ -262,6 +263,30 @@ public:
         for(auto p:captures.values()){p->disconnect(this); p->kill(); p->waitForFinished(250);}
         qDeleteAll(windows);
         if(display) wl_display_disconnect(display);
+    }
+    Q_INVOKABLE void clickDock(int id,int x,int y){
+        const auto w=windows.value(id);
+        const auto helper=QCoreApplication::applicationDirPath()+"/../preview/genie.py";
+        if(!w || !qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW") || !QFileInfo::exists(helper)){
+            act(id,"toggle");
+            return;
+        }
+        if(geniePending.contains(id)) return;
+        geniePending.insert(id);
+        auto p=new QProcess(this);
+        auto finish=[this,p,id](bool animated){
+            if(!geniePending.remove(id)) return;
+            p->deleteLater();
+            if(!animated) act(id,"toggle");
+        };
+        connect(p,&QProcess::errorOccurred,this,[finish](QProcess::ProcessError error){
+            if(error==QProcess::FailedToStart) finish(false);
+        });
+        connect(p,&QProcess::finished,this,[finish](int code,QProcess::ExitStatus status){
+            finish(status==QProcess::NormalExit && !code);
+        });
+        p->start("python3",{helper,"click",w->app,w->title,w->active?"minimize":"activate",
+                             QString::number(x),QString::number(y)});
     }
     Q_INVOKABLE void act(int id,QString action){
         auto w=windows.value(id);

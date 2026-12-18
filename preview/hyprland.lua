@@ -46,6 +46,14 @@ end
 hl.on("hyprland.start", function()
     hl.exec_cmd("python3 " .. quote(root .. "/session.py") .. " start")
     hl.exec_cmd("lxqt-policykit-agent")
+    local data = os.getenv("XDG_DATA_HOME")
+    if not data or data == "" then data = os.getenv("HOME") .. "/.local/share" end
+    local plugin = data .. "/veyra/genie.so"
+    local file = io.open(plugin, "r")
+    if file then
+        file:close()
+        hl.exec_cmd("hyprctl plugin load " .. quote(plugin))
+    end
 end)
 
 hl.bind("SUPER + Return", hl.dsp.exec_cmd("foot"))

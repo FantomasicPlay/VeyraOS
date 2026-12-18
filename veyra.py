@@ -200,6 +200,12 @@ def glass_preview():
 
 
 def main():
+    if sys.argv[1:] == ["genie"]:
+        try:
+            run(sys.executable, "preview/genie.py", "install")
+        except (OSError, sp.CalledProcessError) as err:
+            sys.exit(f"Genie не включён: {err}")
+        return
     if sys.argv[1:] in (["rollback"], ["glass"]):
         try:
             login(mode="classic" if sys.argv[1] == "rollback" else "glass")
@@ -220,7 +226,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass | rollback | glass-preview")
+        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl
