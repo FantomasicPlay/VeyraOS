@@ -1,0 +1,30 @@
+name: Veyra VM ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/veyra-iso.yml', 'iso/**']
+permissions:
+  contents: read
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export tracked sources
+        run: |
+          mkdir -p "$RUNNER_TEMP/veyra"
+          git archive HEAD | tar xf - -C "$RUNNER_TEMP/veyra"
+      - name: Build and verify on Arch Linux
+        run: |
+          docker run --rm --privileged -v "$RUNNER_TEMP/veyra:/src" -w /src archlinux:base-devel bash iso/ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VeyraOS-0.5-x86_64
+          path: ${{ runner.temp }}/veyra/out/VeyraOS-0.5-x86_64.iso*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

@@ -3,6 +3,7 @@
 from pathlib import Path
 import os, sys, subprocess, shutil, tempfile
 import xml.etree.ElementTree as ET
+import session
 
 home = Path.home()
 config = Path(os.getenv("XDG_CONFIG_HOME") or home/".config")/"labwc"
@@ -113,6 +114,7 @@ def install():
     put("theme/cornerRadius","11")
     put("theme/titlebar/layout",":iconify,max,close")
     put("theme/titlebar/showTitle","yes")
+    session.keys(root,ns)
     ET.indent(root)
     result=ET.tostring(root, encoding="utf-8",xml_declaration=True)
     ET.fromstring(result)
@@ -130,6 +132,8 @@ def install():
     write(saved,result)
     write(rc,result)
     configure_qt()
+    session.configure(write)
+    if os.getenv("WAYLAND_DISPLAY"): session.notifications()
 
 def undo():
     if not saved.exists() or not rc.exists() or rc.read_bytes()!=saved.read_bytes():
@@ -140,6 +144,7 @@ def undo():
         rc.unlink()
     saved.unlink()
     configure_qt(restore=True)
+    session.configure(write,undo=True)
 
 if __name__=="__main__":
     if hasattr(os,"geteuid") and os.geteuid()==0:

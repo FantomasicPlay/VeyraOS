@@ -80,8 +80,12 @@ def update():
 
 
 def main():
+    if sys.argv[1:] in (["splash"],["splash","--undo"],["iso"]):
+        script="iso/build.sh" if sys.argv[1]=="iso" else "boot/install.sh"
+        run("sudo","bash",str(ROOT/script),*sys.argv[2:])
+        return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update")
+        sys.exit("Использование: veyra update | splash [--undo] | iso")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Labwc без sudo.")
     import fcntl

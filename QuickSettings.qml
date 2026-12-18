@@ -3,6 +3,10 @@ import QtQuick.Controls
 
 Item {
     id: root
+    property string page: "main"
+    property string pending: ""
+    property string actionTitle: ""
+    property date month: new Date()
     readonly property bool connected: systemInfo.strength>=0
     readonly property bool online: systemInfo.radio===1
     readonly property bool hasAudio: systemInfo.volume>=0
@@ -39,12 +43,12 @@ Item {
     }
     Glass {
         id: card
-        width: Math.min(382,root.width-24); height: 322
+        width: Math.min(382,root.width-24); height: 454
         radius: 13
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 12; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
-            x: 20; y: 17; text: "Быстрые настройки"
+            x: 20; y: 17; text: root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -53,6 +57,9 @@ Item {
             onInvoked: backend.toggleQuick()
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
         }
+        Item {
+            anchors.fill: parent
+            visible: root.page==="main"
         ControlButton {
             x: 16; y: 58; width: card.width-88; height: 66
             selected: root.online
@@ -127,23 +134,138 @@ Item {
                 color: gain.pressed ? "#69eaff" : "#eff9ff"
             }
         }
-        Rectangle { x: 16; y: 207; width: parent.width-32; height: 1; color: "#385a729a" }
-        StatusIcon { x: 18; y: 223; kind: "keyboard"; ink: "#a9c5e8" }
-        Caption { x: 50; y: 225; text: "Раскладка" }
-        Caption { y: 225; anchors.right: parent.right; anchors.rightMargin: 20; text: tasks.layoutCode }
+        Caption { x: 18; y: 207; text: "Яркость"; font.pixelSize: 13 }
+        Caption {
+            anchors.right: parent.right; anchors.rightMargin: 20; y: 207
+            text: systemInfo.brightness<0 ? "Недоступна" : Math.round(lightSlider.value)+"%"
+        }
+        Slider {
+            id: lightSlider
+            x: 10; y: 226; width: card.width-20; height: 34
+            from: 5; to: 100; stepSize: 1
+            enabled: systemInfo.brightness>=0
+            value: Math.max(5,systemInfo.brightness)
+            onMoved: systemInfo.setBrightness(Math.round(value))
+            background: Rectangle {
+                x: lightSlider.leftPadding; y: (lightSlider.height-height)/2
+                width: lightSlider.availableWidth; height: 5; radius: 3; color: "#405170"
+                Rectangle { width: parent.width*lightSlider.visualPosition; height: 5; radius: 3; color: "#90baff" }
+            }
+            handle: Rectangle {
+                x: lightSlider.leftPadding+lightSlider.visualPosition*(lightSlider.availableWidth-width)
+                y: (lightSlider.height-height)/2; width: 16; height: 16; radius: 8; color: "#eff9ff"
+            }
+        }
+        Rectangle { x: 16; y: 271; width: parent.width-32; height: 1; color: "#385a729a" }
+        StatusIcon { x: 18; y: 284; kind: "keyboard"; ink: "#a9c5e8" }
+        Caption { x: 50; y: 286; text: "Раскладка" }
+        Caption { y: 286; anchors.right: parent.right; anchors.rightMargin: 20; text: tasks.layoutCode }
         StatusIcon {
-            x: 18; y: 256; kind: "battery"; charging: root.charging
+            x: 18; y: 315; kind: "battery"; charging: root.charging
             value: Math.max(0,systemInfo.charge); ink: "#a9c5e8"
         }
-        Caption { x: 50; y: 258; text: root.batteryText }
+        Caption { x: 50; y: 317; text: root.batteryText }
         Caption {
-            y: 258; anchors.right: parent.right; anchors.rightMargin: 20
+            y: 317; anchors.right: parent.right; anchors.rightMargin: 20
             text: systemInfo.charge<0 ? "—" : systemInfo.charge+"%"
         }
+        Row {
+            x: 16; y: 355; spacing: 10
+            ControlButton {
+                width: (card.width-42)/2; height: 48
+                Caption { anchors.centerIn: parent; text: "Bluetooth" }
+                onInvoked: { if(systemInfo.bluetooth()) backend.toggleQuick() }
+            }
+            ControlButton {
+                width: (card.width-42)/2; height: 48
+                Caption { anchors.centerIn: parent; text: "Питание" }
+                onInvoked: { root.pending=""; root.page="power" }
+            }
+        }
+        }
+        Column {
+            x: 16; y: 62; width: card.width-32; spacing: 10
+            visible: root.page==="power"
+            Repeater {
+                model: ["Сон","Перезагрузка","Выключение","Выйти из сеанса"]
+                delegate: ControlButton {
+                    required property int index
+                    required property string modelData
+                    width: parent.width; height: 48
+                    selected: root.actionTitle===modelData && root.pending!==""
+                    Caption { anchors.centerIn: parent; text: parent.modelData }
+                    onInvoked: {
+                        root.pending=["suspend","reboot","poweroff","logout"][index]
+                        root.actionTitle=modelData
+                    }
+                }
+            }
+            Caption { text: root.pending ? root.actionTitle+"?" : "Выбери действие"; font.pixelSize: 16 }
+            Row {
+                spacing: 10
+                ControlButton {
+                    width: (card.width-42)/2; height: 46
+                    Caption { anchors.centerIn: parent; text: "Назад" }
+                    onInvoked: root.page="main"
+                }
+                ControlButton {
+                    width: (card.width-42)/2; height: 46; enabled: !!root.pending
+                    selected: true
+                    Caption { anchors.centerIn: parent; text: "Подтвердить" }
+                    onInvoked: { systemInfo.powerAction(root.pending); root.pending="" }
+                }
+            }
+        }
+        Item {
+            anchors.fill: parent; visible: root.page==="calendar"
+            onVisibleChanged: if(visible) root.month=new Date()
+            readonly property int first: (new Date(root.month.getFullYear(),root.month.getMonth(),1).getDay()+6)%7
+            readonly property int days: new Date(root.month.getFullYear(),root.month.getMonth()+1,0).getDate()
+            id: cal
+            Caption {
+                anchors.horizontalCenter: parent.horizontalCenter; y: 64
+                text: root.month.toLocaleDateString(Qt.locale("ru_RU"), "MMMM yyyy")
+                font.pixelSize: 17; font.capitalization: Font.Capitalize
+            }
+            Repeater {
+                model: 2
+                delegate: ControlButton {
+                    required property int index
+                    x: index===0 ? 16 : card.width-54; y: 56; width: 38; height: 36
+                    Caption { anchors.centerIn: parent; text: parent.index===0 ? "‹" : "›"; font.pixelSize: 22 }
+                    onInvoked: root.month=new Date(root.month.getFullYear(),root.month.getMonth()+(index===0?-1:1),1)
+                }
+            }
+            Grid {
+                x: 16; y: 102; columns: 7
+                Repeater {
+                    model: 49
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property int day: index-6-cal.first
+                        readonly property bool today: day>0 && day<=cal.days &&
+                            new Date(root.month.getFullYear(),root.month.getMonth(),day).toDateString()===new Date().toDateString()
+                        width: (card.width-32)/7; height: 37; radius: 8
+                        color: today ? "#24638c" : "transparent"
+                        Caption {
+                            anchors.centerIn: parent
+                            text: parent.index<7 ? ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"][parent.index] :
+                                  parent.day>0 && parent.day<=cal.days ? parent.day : ""
+                            color: parent.index<7 ? "#85cfff" : parent.index%7>4 ? "#b9adff" : "#eef6ff"
+                        }
+                    }
+                }
+            }
+            ControlButton {
+                x: 16; y: 372; height: 38; width: parent.width-32
+                Caption { anchors.centerIn: parent; text: "Сегодня" }
+                onInvoked: root.month=new Date()
+            }
+        }
         Caption {
-            x: 18; y: 289; width: parent.width-36; font.pixelSize: 12
+            x: 18; y: 422; width: parent.width-36; font.pixelSize: 12
             color: systemInfo.notice ? "#ffb9b1" : "#a9bcdb"
-            text: systemInfo.notice || "Veyra  0.4"
+            text: systemInfo.notice || "Veyra  0.5"
         }
     }
 }

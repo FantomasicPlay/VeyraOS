@@ -1,12 +1,27 @@
-# Veyra Shell 0.4 · Arch Linux, Labwc
+# Veyra Shell 0.5 · Arch Linux, Labwc
 
-Для обновления из версии 0.3 в терминале Labwc
+Обновление на ноутбуке с версии 0.4
 
-    sudo pacman -S --needed libxkbcommon
-    # Для звука через PipeWire нужен wpctl из wireplumber
+    sudo pacman -S --needed brightnessctl mako libnotify bluez bluez-utils blueman grim slurp wl-clipboard
+    sudo systemctl enable --now bluetooth.service
     veyra update
 
-Если псевдоним ещё не настроен, в папке проекта выполни `python veyra.py update`. Перед перезапуском сборка в сеансе Wayland проверяет загрузку QML. Журнал запуска находится в `build/veyra.log`.
+Вход в Labwc запускает Veyra, обои, агент авторизации и mako. При первом обновлении исходный autostart сохраняется как ~/.config/labwc/autostart.before-veyra. Автоматический вход в учётную запись не включается. Super+Enter открывает Foot. Сохраняются существующие привязки клавиш. Print копирует экран, Shift+Print даёт выбрать область. Мультимедийные клавиши меняют звук, микрофон и яркость, если устройство поддерживается.
+
+Часы открывают календарь. В быстром меню можно менять яркость, открыть Blueman и выбрать действие питания. Выход, сон, перезагрузка и выключение требуют подтверждения. Сохрани документы перед выходом.
+
+## Логотип после GRUB
+
+Для обычной незашифрованной установки Arch с mkinitcpio, ядром linux и GRUB. Подключи питание. Проверь, что /boot смонтирован как обычно, и не удаляй резервный установочный раздел.
+
+    sudo pacman -S --needed plymouth librsvg ttf-dejavu
+    veyra splash
+
+Скрипт сохраняет копии в /var/lib/veyra/splash-original, добавляет Plymouth в HOOKS и quiet splash в параметры Linux, пересобирает initramfs и grub.cfg. Не меняет порядок EFI и файлы Windows. Если есть ошибки, не перезагружайся до проверки. Отмена успешно установленной темы — `veyra splash --undo`.
+
+## Лабораторная работа
+
+Установочный образ для пустой виртуальной машины x86_64 с UEFI. Это сетевая установка. Открой [инструкцию со списком кадров](iso/README.md).
 
 ## Быстрые настройки
 
@@ -32,7 +47,7 @@
 
 В терминале Foot внутри Labwc выполни
 
-    sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg layer-shell-qt glib2 papirus-icon-theme swaybg wayland wayland-protocols wlr-protocols grim qt6ct python libxkbcommon networkmanager foot
+    sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative qt6-svg layer-shell-qt glib2 papirus-icon-theme swaybg wayland wayland-protocols wlr-protocols grim qt6ct python libxkbcommon networkmanager foot brightnessctl mako libnotify bluez blueman
     bash run.sh
 
 Сценарий собирает проект в build и запускает панель. Для выхода нажми Ctrl+C в том же терминале. Системные файлы и автозапуск сценарий не меняет.

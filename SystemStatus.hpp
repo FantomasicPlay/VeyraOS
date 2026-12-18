@@ -14,6 +14,19 @@ class SystemStatus final : public QObject {
     Q_PROPERTY(QString powerState READ powerState NOTIFY changed)
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(bool wifiBusy READ wifiBusy NOTIFY changed)
+    Q_PROPERTY(int brightness READ brightness NOTIFY changed)
+    int light=-1, nextLight=-1;
+    bool lightBusy=false;
+    void readLight(){
+        if(lightBusy || QDir("/sys/class/backlight").entryList(QDir::Dirs|QDir::NoDotAndDotDot).isEmpty()) return;
+        command("light","brightnessctl",{"-c","backlight","-m","info"},[this](bool ok,QString out){
+            if(lightBusy) return;
+            bool valid=false;
+            auto pct=out.section(',',3,3).remove('%').toInt(&valid);
+            light=ok && valid ? qBound(0,pct,100) : -1;
+            emit changed();
+        });
+    }
     int level=-1, enabled=-1, signalLevel=-1, percent=-1;
     QString network, power, message;
     bool silent=false, writing=false, wifiWriting=false;
@@ -122,6 +135,35 @@ class SystemStatus final : public QObject {
         emit changed();
     }
 public:
+    int brightness() const { return light; }
+    Q_INVOKABLE void setBrightness(int percent){
+        if(light<0) return;
+        light=qBound(5,percent,100);
+        emit changed();
+        if(lightBusy){nextLight=light; return;}
+        lightBusy=true;
+        command("setLight","brightnessctl",{"-c","backlight","set",QString::number(light)+"%"},
+            [this](bool ok,QString){
+                lightBusy=false;
+                if(!ok) warn("Проверь доступ к brightnessctl");
+                if(nextLight>=0){int next=nextLight; nextLight=-1; setBrightness(next);}
+                else readLight();
+            });
+    }
+    Q_INVOKABLE bool bluetooth(){
+        if(QProcess::startDetached("blueman-manager",QStringList{})) return true;
+        warn("Нужен пакет blueman");
+        return false;
+    }
+    Q_INVOKABLE void powerAction(QString action){
+        if(action!="suspend" && action!="poweroff" && action!="reboot" && action!="logout") return;
+        bool logout=action=="logout";
+        command("power",logout?"labwc":"systemctl",QStringList{logout?QString("-e"):action},
+            [this](bool ok,QString){
+                if(!ok) warn("Действие недоступно");
+                else emit powerDone();
+            });
+    }
     int volume() const { return level; }
     int charge() const { return percent; }
     int radio() const { return enabled; }
@@ -135,6 +177,7 @@ public:
         clearTimer.setSingleShot(true);
         connect(&clearTimer,&QTimer::timeout,this,[this]{message.clear(); emit changed();});
         connect(&audioTimer,&QTimer::timeout,this,&SystemStatus::readAudio);
+        connect(&audioTimer,&QTimer::timeout,this,&SystemStatus::readLight);
         connect(&wifiTimer,&QTimer::timeout,this,&SystemStatus::readWifi);
         connect(&powerTimer,&QTimer::timeout,this,&SystemStatus::readPower);
         audioTimer.start(3500);
@@ -147,7 +190,7 @@ public:
             p->disconnect(this); p->kill(); p->waitForFinished(250);
         }
     }
-    void refresh(){readPower();readAudio();readWifi();}
+    void refresh(){readLight();readPower();readAudio();readWifi();}
     Q_INVOKABLE void setVolume(int value){
         if(level<0) return;
         value=qBound(0,value,100);
@@ -178,5 +221,6 @@ public:
         return false;
     }
 signals:
+    void powerDone();
     void changed();
 };

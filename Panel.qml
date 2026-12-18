@@ -135,7 +135,7 @@ Glass {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: bar.clock; color: "white"; font.pixelSize: 16
+                id: clockText; text: bar.clock; color: "white"; font.pixelSize: 16
             }
         }
         MouseArea {
@@ -144,6 +144,7 @@ Glass {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             onClicked: event => {
                 if(event.button===Qt.MiddleButton) systemInfo.mute()
+                else if(event.x >= clockText.mapToItem(hit,0,0).x-8) backend.calendar()
                 else backend.toggleQuick()
             }
             onWheel: event => {

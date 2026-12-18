@@ -81,14 +81,20 @@ public:
         if(ok) menu.hide();
         return message;
     }
+    Q_INVOKABLE void calendar(){
+        toggleQuick();
+        if(quick.isVisible()) quick.rootObject()->setProperty("page",QString("calendar"));
+    }
     Q_INVOKABLE void toggleQuick(){
         if(quick.isVisible()){ quick.hide(); return; }
         menu.hide(); tasks.hide();
+        quick.rootObject()->setProperty("page",QString("main"));
         status.refresh();
         quick.show();
     }
     bool setupQuick(){
         using W=LayerShellQt::Window;
+        connect(&status,&SystemStatus::powerDone,&quick,&QWindow::hide);
         quick.setColor(Qt::transparent);
         quick.setResizeMode(QQuickView::SizeRootObjectToView);
         auto layer=W::get(&quick);

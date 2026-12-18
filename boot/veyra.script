@@ -1,0 +1,11 @@
+Window.SetBackgroundTopColor(0.022, 0.041, 0.087);
+Window.SetBackgroundBottomColor(0.049, 0.090, 0.162);
+logo = Image("logo.png");
+sprite = Sprite(logo);
+sprite.SetX(Window.GetX() + (Window.GetWidth() - logo.GetWidth()) / 2);
+sprite.SetY(Window.GetY() + (Window.GetHeight() - logo.GetHeight()) / 2);
+fun show_message(text) {
+    global.message = Sprite(Image.Text(text, 0.8, 0.9, 1));
+    global.message.SetPosition(Window.GetX() + 32, Window.GetY() + Window.GetHeight() - 70, 5);
+}
+Plymouth.SetDisplayMessageFunction(show_message);
