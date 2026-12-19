@@ -29,9 +29,9 @@ Item {
         signal invoked()
         radius: 9
         opacity: enabled ? 1 : 0.60
-        color: selected ? (pointer.containsMouse ? "#cc7052a2" : "#b959388c") :
-               (pointer.containsMouse ? "#985f4885" : "#78271945")
-        border.color: selected ? "#80d3adff" : "#3aaf8fe1"
+        color: selected ? (pointer.containsMouse ? "#805d6790" : "#6655648a") :
+               (pointer.containsMouse ? "#1fffffff" : "#0effffff")
+        border.color: selected ? "#65ffffff" : "#1affffff"
         Behavior on color { ColorAnimation { duration: 120 } }
         MouseArea {
             id: pointer; anchors.fill: parent; hoverEnabled: true
@@ -125,7 +125,7 @@ Item {
             background: Rectangle {
                 x: gain.leftPadding; y: (gain.height-height)/2
                 width: gain.availableWidth; height: 5; radius: 2.5
-                color: "#805e507d"
+                color: "#36ffffff"
                 Rectangle {
                     width: parent.width*gain.visualPosition; height: parent.height
                     radius: 2.5; color: systemInfo.muted ? "#8f9db6" : "#c7a3ff"
@@ -151,7 +151,7 @@ Item {
             onMoved: systemInfo.setBrightness(Math.round(value))
             background: Rectangle {
                 x: lightSlider.leftPadding; y: (lightSlider.height-height)/2
-                width: lightSlider.availableWidth; height: 5; radius: 3; color: "#805e507d"
+                width: lightSlider.availableWidth; height: 5; radius: 3; color: "#36ffffff"
                 Rectangle { width: parent.width*lightSlider.visualPosition; height: 5; radius: 3; color: "#d2b6ff" }
             }
             handle: Rectangle {
@@ -159,7 +159,7 @@ Item {
                 y: (lightSlider.height-height)/2; width: 16; height: 16; radius: 8; color: "#eff9ff"
             }
         }
-        Rectangle { x: 16; y: 271; width: parent.width-32; height: 1; color: "#42ad95cd" }
+        Rectangle { x: 16; y: 271; width: parent.width-32; height: 1; color: "#30ffffff" }
         StatusIcon { x: 18; y: 284; kind: "keyboard"; ink: "#d3c4ef" }
         Caption { x: 50; y: 286; text: "Раскладка" }
         Caption { y: 286; anchors.right: parent.right; anchors.rightMargin: 20; text: tasks.layoutCode }

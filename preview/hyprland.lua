@@ -7,10 +7,7 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.config({
     input = { kb_layout = "us,ru", kb_options = "grp:alt_shift_toggle" },
     general = {
-        col = {
-            active_border = "rgba(aa8fd9e6)",
-            inactive_border = "rgba(484054cc)",
-        },
+        border_size = 0,
     },
     layers = {
         allow_new_top_layers_over_existing_fullscreen = false,
@@ -19,8 +16,8 @@ hl.config({
         rounding = 10,
         blur = {
             enabled = true,
-            size = 8,
-            passes = 3,
+            size = 4,
+            passes = 2,
             new_optimizations = false,
             xray = false,
             noise = 0.015,
@@ -46,6 +43,7 @@ end
 hl.on("hyprland.start", function()
     hl.exec_cmd("python3 " .. quote(root .. "/session.py") .. " start")
     hl.exec_cmd("lxqt-policykit-agent")
+    hl.exec_cmd("if command -v hyprpm >/dev/null 2>&1; then hyprpm reload; fi")
     local data = os.getenv("XDG_DATA_HOME")
     if not data or data == "" then data = os.getenv("HOME") .. "/.local/share" end
     local plugin = data .. "/veyra/genie.so"
@@ -74,3 +72,39 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ to
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " up"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " down"))
+
+-- Hyprbars reloads the config after loading. Keep bare sessions usable.
+hl.bind("SUPER + M", hl.dsp.workspace.toggle_special("minimized"))
+if hl.plugin and hl.plugin.hyprbars then
+    local maximize = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']]
+    hl.config({
+        plugin = {
+            hyprbars = {
+                bar_height = 32,
+                bar_color = "rgba(10152299)",
+                bar_blur = true,
+                bar_title_enabled = true,
+                bar_text_size = 13,
+                bar_text_font = "Sans",
+                bar_text_align = "center",
+                bar_buttons_alignment = "right",
+                bar_padding = 12,
+                bar_button_padding = 8,
+                bar_part_of_window = true,
+                icon_on_hover = true,
+                on_double_click = maximize,
+            },
+        },
+    })
+
+    -- Right edge first. The blurred title remains visible through the tint.
+    local function light(tint, glyph, command)
+        hl.plugin.hyprbars.add_button({
+            bg_color = tint, fg_color = "rgb(ffffff)",
+            size = 14, icon = glyph, action = command,
+        })
+    end
+    light("rgba(ff706bb8)", "×", "hyprctl dispatch 'hl.dsp.window.close()'")
+    light("rgba(51e58ab8)", "+", maximize)
+    light("rgba(ffca55b8)", "−", [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:minimized", follow = false })']])
+end

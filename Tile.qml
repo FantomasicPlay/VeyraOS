@@ -10,7 +10,7 @@ Rectangle {
     property bool taskButton: false
     readonly property bool hovered: mouse.containsMouse
     width: 46; height: 46; radius: 6
-    color: mouse.pressed ? "#609e76ff" : mouse.containsMouse ? "#35d8c6ff" : "transparent"
+    color: mouse.pressed ? "#35ffffff" : mouse.containsMouse ? "#1fffffff" : "transparent"
     Behavior on color { ColorAnimation { duration: 130 } }
     Image {
         anchors.centerIn: parent
