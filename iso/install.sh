@@ -18,7 +18,7 @@ check_disk(){
     [[ $(blockdev --getro "$disk") == 0 && $(blockdev --getsize64 "$disk") -ge 25769803776 ]] || die "Need a writable disk of at least 24 GiB."
     local nodes sigs
     nodes=$(lsblk -npro NAME "$disk") || die "Cannot read disk"
-    sigs=$(wipefs -n --noheadings -o TYPE "$disk") || die "Cannot inspect signatures"
+    sigs=$(wipefs -n --noheadings --output TYPE "$disk") || die "Cannot inspect signatures"
     [[ $nodes == "$disk" && -z $sigs ]] || die "Existing partitions or data signatures. Refusing installation."
     if findmnt -rn -S "$disk" >/dev/null || mountpoint -q /mnt; then die "Disk or target mounted."; fi
 }
