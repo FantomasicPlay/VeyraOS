@@ -1,5 +1,6 @@
 #pragma once
 #include <QtCore>
+#include <QLocalSocket>
 #include <cstring>
 #include <unistd.h>
 #include <xkbcommon/xkbcommon.h>
@@ -31,10 +32,84 @@ class Tasks : public QObject {
     QString language = QStringLiteral("—");
     uint32_t groupIndex = 0;
 
+    bool haveHyprLayout = false;
+    static QString layoutLabel(const QString &name){
+        if(name.startsWith("English")) return "EN";
+        if(name.startsWith("Russian")) return "RU";
+        if(name.startsWith("German")) return "DE";
+        if(name.startsWith("Ukrainian")) return "UA";
+        return name.left(2).toUpper();
+    }
+    void publishLayout(const QString &label){
+        if(label!=language){ language=label; emit layoutChanged(); }
+    }
     void selectLayout(uint32_t index){
         groupIndex=index;
-        const QString label=layouts.value(int(index), QStringLiteral("—"));
-        if(label!=language){ language=label; emit layoutChanged(); }
+        if(!haveHyprLayout)
+            publishLayout(layouts.value(int(index), QStringLiteral("—")));
+    }
+    void hyprLayout(const QString &name){
+        const auto label=layoutLabel(name.trimmed());
+        if(label.isEmpty()) return;
+        haveHyprLayout=true;
+        publishLayout(label);
+    }
+    void watchLayout(){
+        // Our separate wl_keyboard does not have the focused application's surface.
+        const auto instance=qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
+        const auto runtime=qEnvironmentVariable("XDG_RUNTIME_DIR");
+        if(instance.isEmpty() || runtime.isEmpty()) return;
+        const auto path=runtime+"/hypr/"+instance+"/.socket2.sock";
+        auto events=new QLocalSocket(this);
+        auto retry=new QTimer(this);
+        retry->setSingleShot(true);
+        retry->setInterval(2500);
+        auto openEvents=[events,path]{
+            if(events->state()==QLocalSocket::UnconnectedState)
+                events->connectToServer(path);
+        };
+        connect(retry,&QTimer::timeout,this,openEvents);
+        auto lost=[this,retry]{
+            haveHyprLayout=false;
+            if(!retry->isActive()) retry->start();
+        };
+        connect(events,&QLocalSocket::disconnected,this,lost);
+        connect(events,&QLocalSocket::errorOccurred,this,lost);
+        connect(events,&QLocalSocket::readyRead,this,[this,events]{
+            while(events->canReadLine()){
+                const auto line=events->readLine();
+                if(!line.startsWith("activelayout>>")) continue;
+                const auto comma=line.indexOf(',');
+                if(comma>=0) hyprLayout(QString::fromUtf8(line.mid(comma+1)));
+            }
+        });
+        connect(events,&QLocalSocket::connected,this,[this,events,retry]{
+            retry->stop();
+            // Subscribe first. A switch during the initial query wins over its snapshot.
+            auto query=new QProcess(events);
+            connect(query,&QProcess::errorOccurred,query,[query](QProcess::ProcessError e){
+                if(e==QProcess::FailedToStart) query->deleteLater();
+            });
+            connect(query,&QProcess::finished,this,[this,query,events](int code,QProcess::ExitStatus status){
+                query->deleteLater();
+                if(haveHyprLayout || events->state()!=QLocalSocket::ConnectedState ||
+                   code || status!=QProcess::NormalExit) return;
+                const auto doc=QJsonDocument::fromJson(query->readAllStandardOutput());
+                const auto keyboards=doc.object().value("keyboards").toArray();
+                QString current;
+                for(const auto &item:keyboards){
+                    const auto kb=item.toObject();
+                    const auto name=kb.value("active_keymap").toString().trimmed();
+                    if(name.isEmpty()) continue;
+                    if(current.isEmpty()) current=name;
+                    if(kb.value("main").toBool()){ current=name; break; }
+                }
+                hyprLayout(current);
+            });
+            query->start("hyprctl",{"-j","devices"});
+            QTimer::singleShot(1800,query,&QProcess::kill);
+        });
+        openEvents();
     }
     void readMap(uint32_t format,int fd,uint32_t size){
         QFile file;
@@ -52,11 +127,7 @@ class Tasks : public QObject {
             layouts.clear();
             for(xkb_layout_index_t i=0;i<xkb_keymap_num_layouts(map);++i){
                 auto name=QString::fromUtf8(xkb_keymap_layout_get_name(map,i)).trimmed();
-                QString label=name.left(2).toUpper();
-                if(name.startsWith("English")) label="EN";
-                if(name.startsWith("Russian")) label="RU";
-                if(name.startsWith("German")) label="DE";
-                if(name.startsWith("Ukrainian")) label="UA";
+                const auto label=layoutLabel(name);
                 layouts.append(label.isEmpty()?QString::number(i+1):label);
             }
             xkb_keymap_unref(map);
@@ -246,6 +317,7 @@ public:
         dismiss.setInterval(380);
         connect(&dismiss,&QTimer::timeout,this,&Tasks::hide);
         rebuild();
+        watchLayout();
         display=wl_display_connect(nullptr);
         if(!display) return;
         static const wl_registry_listener reg{global,[](void*,wl_registry*,uint32_t){}};
