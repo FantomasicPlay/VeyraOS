@@ -68,7 +68,7 @@ home=/home/$user
 cp -r /opt/veyra "$home/VeyraOS"
 mkdir -p "$home/.config/labwc"
 printf 'XKB_DEFAULT_LAYOUT=us,ru\nXKB_DEFAULT_OPTIONS=grp:alt_shift_toggle\n' > "$home/.config/labwc/environment"
-printf '\nif [ "$(tty)" = /dev/tty1 ] && [ -z "$WAYLAND_DISPLAY" ]; then exec labwc; fi\n' >> "$home/.bash_profile"
+printf '\nif [ "$(tty)" = /dev/tty1 ] && [ -z "$WAYLAND_DISPLAY" ]; then labwc && exit 0; exec env WLR_RENDERER=pixman QT_QUICK_BACKEND=software labwc; fi\n' >> "$home/.bash_profile"
 chown -R "$user:$user" "$home"
 cd "$home/VeyraOS"
 runuser -u "$user" -- cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
