@@ -1,0 +1,9 @@
+[SddmGreeterTheme]
+Name=Veyra Frost
+Description=Veyra OS
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=veyra-frost
+QtVersion=6

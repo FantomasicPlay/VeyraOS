@@ -44,6 +44,29 @@ def windows():
     raise ValueError("Нет Windows Boot Manager на смонтированном ESP (/efi, /boot/efi или /boot).")
 
 
+def silent_body(body):
+    # Only the standard progress echoes directly preceding kernel/initrd.
+    body = re.sub(r"(?m)^[ \t]*echo[ \t]+[^\n]*\n(?=[ \t]*(?:linux|initrd)[ \t])", "", body)
+    def kernel(m):
+        line = m[0]
+        require(not line.rstrip().endswith("\\") and " -- " not in line,
+                "Нестандартные аргументы ядра.")
+        additions = ["quiet", "splash", "loglevel=3", "systemd.show_status=error",
+                     "rd.systemd.show_status=error"]
+        for item in additions:
+            key = item.split("=")[0]
+            if not re.search(r"(?<!\S)" + re.escape(key) + r"(?:=|\s|$)", line):
+                line += " " + item
+        return line
+    return re.sub(r"(?m)^[ \t]*linux[ \t]+[^\n]+", kernel, body, count=1)
+
+
+def quiet_menu(source):
+    start = source.index("menuentry 'Veyra OS' --class veyra ")
+    stop = source.index("menuentry 'Windows 11' --class windows ", start)
+    return source[:start] + silent_body(source[start:stop]) + source[stop:]
+
+
 def compose(source, uuid):
     # Retain the generated header, filesystem search, microcode and kernel options.
     match = re.search(r"(?m)^(menuentry|submenu) [^\n]+\{\s*$", source)
@@ -75,7 +98,7 @@ set default=0
 set timeout_style=menu
 set timeout=5
 menuentry 'Veyra OS' --class veyra --class gnu-linux --id veyra {
-""" + body + """
+""" + silent_body(body) + """
 menuentry 'Windows 11' --class windows --id veyra-windows {
     insmod part_gpt
     insmod fat
@@ -115,11 +138,25 @@ def apply(mode, tmp):
             "Нужен обычный /boot/grub/grub.cfg.")
     old = CFG.read_bytes()
     candidate = tmp / "next.cfg"
-    if mode == "--undo":
+    if mode in ("--undo", "--quiet"):
         original = (STATE / "original.cfg").read_bytes()
-        before, after = (STATE / "checksums").read_text().split()
-        require(digest(original) == before and digest(old) == after,
+        before, *allowed = (STATE / "checksums").read_text().split()
+        require(digest(original) == before and digest(old) in allowed,
                 "Конфигурация изменилась. Автоматический откат остановлен.")
+        if mode == "--quiet":
+            new = quiet_menu(old.decode()).encode()
+            if old == new:
+                print("Тихая загрузка уже настроена.")
+                return
+            candidate.write_bytes(new)
+            sp.run(["grub-script-check", candidate], check=True)
+            # Both versions are valid for rollback if interrupted between renames.
+            sums = tmp / "sums"
+            sums.write_text("\n".join([before, digest(old), digest(new)]) + "\n")
+            os.replace(sums, STATE / "checksums")
+            replace(candidate, old)
+            print("Тихая загрузка включена. Старое меню доступно в «Другие варианты».")
+            return
         candidate.write_bytes(original)
         replace(candidate, old)
         STATE.rename(tmp / "restored")
@@ -154,7 +191,7 @@ def apply(mode, tmp):
 
 if __name__ == "__main__":
     try:
-        require(os.geteuid() == 0 and sys.argv[1:] in ([], ["--undo"], ["--check"]),
+        require(os.geteuid() == 0 and sys.argv[1:] in ([], ["--undo"], ["--check"], ["--quiet"]),
                 "Запускай через veyra boot.")
         with tempfile.TemporaryDirectory(dir=CFG.parent, prefix=".frost-") as directory:
             apply(sys.argv[1] if len(sys.argv) > 1 else "", Path(directory))

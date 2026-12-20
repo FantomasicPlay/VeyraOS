@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+export VEYRA_PREVIEW_ROOT="$HOME/VeyraOS"
+export VEYRA_GLASS_PREVIEW=1
+cd "$VEYRA_PREVIEW_ROOT"
+exec /usr/bin/start-hyprland -- --config "$VEYRA_PREVIEW_ROOT/preview/hyprland.lua"

@@ -19,11 +19,23 @@ submenu 'Advanced' {
 class Frost(unittest.TestCase):
     def test_entries(self):
         new = boot.compose(SOURCE, "ABCD-1234")
-        self.assertIn(SOURCE.split("{", 1)[1].split("}", 1)[0], new)
+        for line in SOURCE.split("{", 1)[1].split("}", 1)[0].splitlines():
+            if line.strip():
+                self.assertIn(line, new)
+        self.assertIn("loglevel=3 systemd.show_status=error", new)
+        self.assertEqual(boot.quiet_menu(new), new)
         self.assertIn("set timeout=5", new)
         self.assertEqual(new.count("menuentry '"), 3)
         self.assertIn("--set=root ABCD-1234", new)
         self.assertIn("configfile $prefix/veyra-frost/original.cfg", new)
+
+    def test_quiet(self):
+        noisy = SOURCE.replace("    linux ", "    echo 'loading'\n    linux ").replace(
+            "    initrd ", "    echo 'ramdisk'\n    initrd ")
+        new = boot.compose(noisy, "ABCD-1234")
+        self.assertNotIn("echo ", new)
+        self.assertIn("amd-ucode.img /boot/initramfs-linux.img", new)
+        self.assertEqual(new.count("quiet splash"), 1)
 
     def test_refuse(self):
         for bad in ("", SOURCE.replace("root=", "other="),
@@ -59,6 +71,12 @@ class Frost(unittest.TestCase):
                         self.assertFalse(state.exists())
                 installed = cfg.read_bytes()
                 self.assertIn(b"set timeout=5", installed)
+                previous = installed.replace(b" loglevel=3", b"")
+                cfg.write_bytes(previous)
+                (state / "checksums").write_text(boot.digest(SOURCE.encode()) + "\n" + boot.digest(previous))
+                boot.apply("--quiet", base)
+                installed = cfg.read_bytes()
+                self.assertIn(b"loglevel=3", installed)
                 cfg.write_bytes(installed + b"# manual")
                 with self.assertRaises(ValueError):
                     boot.apply("--undo", base)

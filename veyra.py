@@ -224,12 +224,25 @@ def glass_preview():
 
 
 def main():
+    if sys.argv[1:2] == ["signin"]:
+        args = sys.argv[2:]
+        if args not in ([], ["--undo"], ["--check"]):
+            sys.exit("veyra signin [--check | --undo]")
+        if not args or args == ["--check"]:
+            if ROOT != Path.home() / "VeyraOS" or not os.access(BIN, os.X_OK):
+                sys.exit("Нужна рабочая сборка ~/VeyraOS/build/veyra.")
+            if not shutil.which("start-hyprland"):
+                sys.exit("Нет start-hyprland.")
+            if sp.call(["Hyprland", "--verify-config", "--config", str(ROOT / "preview/hyprland.lua")],
+                       env=dict(os.environ, VEYRA_PREVIEW_ROOT=str(ROOT)), cwd=ROOT):
+                sys.exit("Проверь preview/hyprland.lua.")
+        sys.exit(sp.call(["sudo", "/usr/bin/python3", "-I", str(ROOT / "login/install.py"), *args], cwd=ROOT))
     if sys.argv[1:2] == ["boot"]:
         args = sys.argv[2:]
         if args == ["--preview"]:
             sys.exit(sp.call(["bash", "boot/frost/preview.sh"], cwd=ROOT))
-        if args not in ([], ["--check"], ["--undo"]):
-            sys.exit("veyra boot [--check | --preview | --undo]")
+        if args not in ([], ["--check"], ["--undo"], ["--quiet"]):
+            sys.exit("veyra boot [--check | --preview | --quiet | --undo]")
         sys.exit(sp.call(["sudo", "/usr/bin/python3", "-I", str(ROOT / "boot/frost/install.py"), *args], cwd=ROOT))
     if sys.argv[1:] == ["login-preview"]:
         if not shutil.which("qs"):
@@ -265,7 +278,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | boot [--check | --preview | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra update | boot [--check | --preview | --quiet | --undo] | signin [--check | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl

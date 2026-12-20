@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Veyra OS
+Type=Application
+Exec=/usr/local/bin/veyra-session
+TryExec=/usr/local/bin/veyra-session
+DesktopNames=Hyprland

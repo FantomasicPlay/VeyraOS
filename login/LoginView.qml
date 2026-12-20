@@ -8,10 +8,33 @@ FocusScope {
     property date now: new Date()
     property bool reveal: false
     property bool demoDone: false
+    property bool live: false
+    property bool busy: false
+    property string problem: ""
+    property url wallpaper: "../Earth-Starlink.png"
+    property url wing: "../boot/veyra.svg"
+    signal authenticate(string account, string secret)
+    function failed(reason) {
+        busy = false
+        problem = reason
+        password.clear()
+        password.forceActiveFocus()
+    }
+    function send() {
+        if (!live) { demoDone = !demoDone; return }
+        if (busy || !account.text.trim()) return
+        busy = true
+        problem = ""
+        authenticate(account.text.trim(), password.text)
+        password.clear()
+    }
     readonly property real unit: Math.max(0.65, Math.min(1.3, height / 720))
     focus: true
     clip: true
     Keys.onEscapePressed: {
+        if (busy) return
+        password.clear()
+        problem = ""
         reveal = false
         demoDone = false
         view.forceActiveFocus()
@@ -22,7 +45,11 @@ FocusScope {
             event.accepted = true
         }
     }
-    onRevealChanged: if (reveal) submit.forceActiveFocus()
+    onRevealChanged: if (reveal) {
+        if (!live) submit.forceActiveFocus()
+        else if (account.text.length) password.forceActiveFocus()
+        else account.forceActiveFocus()
+    }
     Timer {
         interval: 1000
         repeat: true
@@ -32,13 +59,14 @@ FocusScope {
     Image {
         id: earth
         anchors.fill: parent
-        source: "../Earth-Starlink.png"
+        source: view.wallpaper
         fillMode: Image.PreserveAspectCrop
-        visible: false
+        visible: true
     }
     MultiEffect {
         anchors.fill: parent
         source: earth
+        visible: GraphicsInfo.api !== GraphicsInfo.Software
         blurEnabled: true
         blurMax: 48
         blur: view.reveal ? 0.78 : 0.32
@@ -77,7 +105,7 @@ FocusScope {
     Column {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 49 * view.unit
-        spacing: 13
+        spacing: 11
         scale: view.unit
         opacity: view.reveal ? 1 : 0
         enabled: view.reveal
@@ -91,30 +119,44 @@ FocusScope {
                 anchors.centerIn: parent
                 width: 58; height: 48
                 fillMode: Image.PreserveAspectFit
-                source: "../boot/veyra.svg"
+                source: view.wing
             }
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
+        TextField {
+            id: account
+            width: 266; height: 34
             text: view.userName
-            font.pixelSize: 22
+            readOnly: !view.live || view.busy
+            placeholderText: "Имя пользователя"
+            horizontalAlignment: TextInput.AlignHCenter
+            color: "white"; placeholderTextColor: "#dcdfef"
+            font.pixelSize: 21
             font.weight: Font.Medium
-            color: "white"
+            background: Rectangle { radius: 16; color: account.activeFocus ? "#51202a41" : "transparent" }
+            onAccepted: if (view.live) password.forceActiveFocus()
         }
-        // Preview only. No editable field, password collection or PAM calls.
-        Rectangle {
-            width: 266; height: 40; radius: 20
-            color: "#65202a41"; border.color: "#60ffffff"
-            Text {
-                anchors.centerIn: parent
-                text: view.demoDone ? "Демонстрация завершена" : "Пароль · демо"
-                color: "#edf0ff"; font.pixelSize: 15
+        TextField {
+            id: password
+            width: 266; height: 40
+            readOnly: !view.live || view.busy
+            echoMode: TextInput.Password
+            passwordMaskDelay: 0
+            inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+            placeholderText: view.live ? "Пароль" : view.demoDone ? "Демонстрация завершена" : "Пароль · демо"
+            horizontalAlignment: TextInput.AlignHCenter
+            color: "white"; placeholderTextColor: "#edf0ff"
+            font.pixelSize: 15
+            background: Rectangle {
+                radius: 20; color: "#88202a41"
+                border.color: password.activeFocus ? "#c6bbff" : "#60ffffff"
             }
+            onAccepted: view.send()
         }
         Button {
             id: submit
             anchors.horizontalCenter: parent.horizontalCenter
-            text: view.demoDone ? "Назад" : "Войти"
+            text: view.busy ? "Вход…" : view.demoDone ? "Назад" : "Войти"
+            enabled: !view.busy
             implicitWidth: 130; implicitHeight: 38
             background: Rectangle {
                 radius: 19
@@ -125,15 +167,16 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
-            onClicked: view.demoDone = !view.demoDone
-            Keys.onReturnPressed: clicked()
+            onClicked: view.send()
+            Keys.onReturnPressed: view.send()
         }
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 24
-        text: view.reveal ? "Предпросмотр    ·    Esc — к часам" : "Нажми любую клавишу"
+        text: view.problem || (!view.reveal ? "Нажми любую клавишу" :
+              view.live ? "Enter — войти    ·    Esc — к часам" : "Предпросмотр    ·    Esc — к часам")
         color: "#dce2f7"; font.pixelSize: 14
     }
 }
