@@ -133,6 +133,23 @@ def preflight():
     return windows()
 
 
+def fullscreen_terminal(tmp):
+    theme = STATE / "theme.txt"
+    require(not theme.is_symlink() and theme.is_file(), "Нет обычного файла темы Frost.")
+    old = theme.read_bytes()
+    new = (HERE / "theme.txt").read_bytes()
+    if old == new:
+        return
+    require(digest(old) == "eea647d8d45d1a08a43f3e9669627eaff0543427f8607fb9845f97f9e0939968",
+            "Тема Frost изменена вручную, автоматическая замена отменена.")
+    candidate = tmp / "theme.txt"
+    candidate.write_bytes(new)
+    candidate.chmod(0o644)
+    require(theme.read_bytes() == old, "Тема изменилась во время проверки.")
+    os.replace(candidate, theme)
+    print("Терминал Frost переведён в полноэкранный режим.")
+
+
 def apply(mode, tmp):
     require(not CFG.is_symlink() and CFG.is_file() and not STATE.is_symlink(),
             "Нужен обычный /boot/grub/grub.cfg.")
@@ -146,10 +163,12 @@ def apply(mode, tmp):
         if mode == "--quiet":
             new = quiet_menu(old.decode()).encode()
             if old == new:
+                fullscreen_terminal(tmp)
                 print("Тихая загрузка уже настроена.")
                 return
             candidate.write_bytes(new)
             sp.run(["grub-script-check", candidate], check=True)
+            fullscreen_terminal(tmp)
             # Both versions are valid for rollback if interrupted between renames.
             sums = tmp / "sums"
             sums.write_text("\n".join([before, digest(old), digest(new)]) + "\n")

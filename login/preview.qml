@@ -9,6 +9,7 @@ ShellRoot {
         color: "#090c19"
         LoginView {
             anchors.fill: parent
+            wallpaper: Quickshell.env("VEYRA_LOGIN_WALL") || "../Earth-Starlink.png"
             userName: Quickshell.env("USER") || "Veyra"
         }
     }

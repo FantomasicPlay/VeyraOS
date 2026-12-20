@@ -73,6 +73,7 @@ FocusScope {
     }
     Image {
         id: earth
+        onStatusChanged: if (status === Image.Error) console.warn("Veyra: обои недоступны", source)
         anchors.fill: parent
         source: view.wallpaper
         fillMode: Image.PreserveAspectCrop
@@ -139,8 +140,9 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 86; height: 86; radius: 43
             gradient: Gradient {
-                GradientStop { position: 0; color: "#b151658c" }
-                GradientStop { position: 1; color: "#b6251d46" }
+                GradientStop { position: 0; color: "#79e8eb" }
+                GradientStop { position: 0.6; color: "#7b7ef7" }
+                GradientStop { position: 1; color: "#c79cf5" }
             }
             border.color: "#56ffffff"
             Text {
@@ -179,7 +181,7 @@ FocusScope {
         }
         TextField {
             id: account
-            width: 266; height: 34
+            width: 310; height: 34
             text: view.userName
             readOnly: !view.live || view.busy
             placeholderText: "Имя пользователя"
@@ -191,58 +193,78 @@ FocusScope {
             background: Rectangle { radius: 16; color: account.activeFocus ? "#51202a41" : "transparent" }
             onAccepted: if (view.live) password.forceActiveFocus()
         }
-        TextField {
-            id: password
-            width: 266; height: 40
-            readOnly: !view.live || view.busy
-            echoMode: TextInput.Password
-            passwordMaskDelay: 0
-            inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-            Accessible.name: "Пароль"
-            Text {
-                anchors.centerIn: parent
-                visible: !password.length
-                text: view.live ? "Пароль" : view.demoDone ? "Демонстрация завершена" : "Пароль · демо"
-                color: "#b9c9de"
+        Rectangle {
+            width: 310; height: 52; radius: 13
+            color: "#23ffffff"
+            border.color: password.activeFocus ? "#77c3e6fb" : "#3bffffff"
+            TextField {
+                id: password
+                anchors.left: parent.left
+                anchors.right: submit.left
+                anchors.verticalCenter: parent.verticalCenter
+                height: parent.height
+                leftPadding: 16; rightPadding: 8
+                topPadding: 0; bottomPadding: 0
+                verticalAlignment: TextInput.AlignVCenter
+                readOnly: !view.live || view.busy
+                echoMode: TextInput.Password
+                passwordMaskDelay: 0
+                inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+                Accessible.name: "Пароль"
+                placeholderText: view.live ? "Пароль" : view.demoDone ? "Демо завершено" : "Пароль · демо"
+                placeholderTextColor: "#c5ccdf"
+                color: "white"
                 font.family: view.faceFont
-                font.pixelSize: 14
+                font.pixelSize: 17
+                background: null
+                onAccepted: view.send()
             }
-            horizontalAlignment: password.length ? TextInput.AlignHCenter : TextInput.AlignLeft
-            leftPadding: 17; rightPadding: 17
-            color: "white"; placeholderTextColor: "#edf0ff"
-            font.family: view.faceFont
-            font.pixelSize: 15
-            background: Rectangle {
-                radius: 20; color: "#a710182e"
-                border.color: password.activeFocus ? "#7297b6df" : "#38ffffff"
+            Button {
+                id: submit
+                objectName: "submit"
+                Accessible.name: "Войти"
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 40; height: 40
+                padding: 0
+                enabled: !view.busy
+                hoverEnabled: true
+                background: Rectangle {
+                    radius: 9
+                    color: submit.down ? "#85c7db" : submit.hovered ? "#dffaff" : "#bef4ff"
+                    border.color: submit.visualFocus ? "white" : "transparent"
+                    Behavior on color { ColorAnimation { duration: 130 } }
+                }
+                contentItem: Item {
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 24; height: 24
+                        visible: !view.busy
+                        onPaint: {
+                            const c = getContext("2d")
+                            c.strokeStyle = "#15172a"
+                            c.lineWidth = 2
+                            c.beginPath()
+                            c.moveTo(4,12); c.lineTo(20,12)
+                            c.moveTo(13,5); c.lineTo(20,12); c.lineTo(13,19)
+                            c.stroke()
+                        }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: view.busy
+                        text: "…"; color: "#15172a"; font.pixelSize: 20
+                    }
+                }
+                onClicked: view.send()
+                Keys.onReturnPressed: view.send()
             }
-            onAccepted: view.send()
-        }
-        Button {
-            id: submit
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: view.busy ? "Вход…" : view.demoDone ? "Назад" : "Войти"
-            enabled: !view.busy
-            implicitWidth: 118; implicitHeight: 36
-            hoverEnabled: true
-            background: Rectangle {
-                radius: 18
-                color: submit.down ? "#ba36415c" : submit.hovered ? "#a7627096" : "#8646577c"
-                border.color: "#50ffffff"
-                Behavior on color { ColorAnimation { duration: 130 } }
-            }
-            contentItem: Text {
-                text: submit.text; color: "white"; font.family: view.faceFont; font.pixelSize: 15
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            onClicked: view.send()
-            Keys.onReturnPressed: view.send()
         }
     }
     Text {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: view.unit * 205
+        anchors.verticalCenterOffset: view.unit * 178
         width: Math.min(view.width - 40, 440)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
@@ -258,8 +280,8 @@ FocusScope {
         opacity: enabled ? 1 : 0.48
         background: Rectangle {
             radius: 16
-            color: actionButton.down ? "#99647991" : actionButton.hovered ? "#724f6286" : "#65101a30"
-            border.color: actionButton.visualFocus ? "#91cfff" : "#35ffffff"
+            color: actionButton.down ? "#99647991" : actionButton.hovered ? "#724f6286" : "transparent"
+            border.color: actionButton.visualFocus ? "#91cfff" : "transparent"
             Behavior on color { ColorAnimation { duration: 110 } }
         }
         contentItem: Text {

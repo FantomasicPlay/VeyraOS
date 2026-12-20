@@ -1,6 +1,12 @@
 # Veyra Boot 01 | Frost
 title-text: ""
 desktop-color: "#090C19"
+# Avoid the default centered 70% terminal over the menu during handoff.
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
 
 + image {
     file = "brand.png"

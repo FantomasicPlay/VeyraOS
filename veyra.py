@@ -247,7 +247,10 @@ def main():
     if sys.argv[1:] == ["login-preview"]:
         if not shutil.which("qs"):
             sys.exit("Для превью нужен Quickshell (qs).")
-        sys.exit(sp.call(["qs", "-p", str(ROOT / "login/preview.qml")], cwd=ROOT))
+        if not Path(WALL).is_file():
+            sys.exit(f"Не найдены обои {WALL}")
+        sys.exit(sp.call(["qs", "-p", str(ROOT / "login/preview.qml")], cwd=ROOT,
+                         env=dict(os.environ, VEYRA_LOGIN_WALL=Path(WALL).as_uri())))
     if sys.argv[1:] == ["genie"]:
         try:
             result = sp.run([sys.executable, "preview/genie.py", "install"], cwd=ROOT)
