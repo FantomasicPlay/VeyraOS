@@ -1,0 +1,41 @@
+# Veyra Boot 01 | Frost
+title-text: ""
+desktop-color: "#070d1c"
+desktop-image: "earth.png"
+desktop-image-scale-method: "crop"
+
++ image {
+    file = "brand.png"
+    left = 50%-148
+    top = 50%-132
+    width = 296
+    height = 68
+}
+
++ boot_menu {
+    left = 50%-208
+    top = 50%-46
+    width = 416
+    height = 144
+    menu_pixmap_style = "frost_*.png"
+    selected_item_pixmap_style = "focus_*.png"
+    item_font = "Veyra Regular 20"
+    selected_item_font = "Veyra Regular 20"
+    item_color = "#DDE6FA"
+    selected_item_color = "#FFFFFF"
+    icon_width = 32
+    icon_height = 32
+    item_icon_space = 16
+    item_height = 46
+    item_padding = 5
+    item_spacing = 4
+    scrollbar = false
+}
+
++ image {
+    file = "keys.png"
+    left = 50%-180
+    top = 100%-64
+    width = 360
+    height = 36
+}
