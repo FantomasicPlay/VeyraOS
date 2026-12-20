@@ -18,7 +18,7 @@ XSETUP = Path("/usr/local/bin/veyra-xsetup")
 CONF = Path("/etc/sddm.conf.d/90-veyra-frost.conf")
 DM = Path("/etc/systemd/system/display-manager.service")
 STATE = Path("/var/lib/veyra/signin.json")
-NAMES = ("Main.qml", "LoginView.qml", "metadata.desktop")
+NAMES = ("astronaut.jpg", "Main.qml", "LoginView.qml", "metadata.desktop")
 
 
 def check(ok, reason):
@@ -79,7 +79,9 @@ def put(path, data, mode):
 def update_theme(files):
     record = json.loads(STATE.read_text())
     known = record["files"]
-    check(set(known) in (set(map(str, files)), set(map(str, files)) - {str(XSETUP)}),
+    expected = set(map(str, files))
+    additions = {str(XSETUP), str(THEME / "astronaut.jpg")}
+    check(expected - additions <= set(known) <= expected,
           "Неизвестный состав прежней установки.")
     edits = {}
     for path, data in files.items():

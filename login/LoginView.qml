@@ -85,7 +85,7 @@ FocusScope {
         visible: GraphicsInfo.api !== GraphicsInfo.Software
         blurEnabled: true
         blurMax: 72
-        blur: view.reveal ? 1.0 : 0.34
+        blur: view.reveal ? 0.65 : 0.34
         autoPaddingEnabled: false
         Behavior on blur { NumberAnimation { duration: 300 } }
     }
@@ -100,7 +100,7 @@ FocusScope {
     }
     Rectangle {
         anchors.fill: parent
-        color: "#38070b18"
+        color: "#14070b18"
         opacity: view.reveal ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }
@@ -158,10 +158,45 @@ FocusScope {
                 anchors.fill: parent
                 anchors.margins: 1
                 visible: false
-                source: view.portrait
+                readonly property url fallback: Qt.resolvedUrl("astronaut.jpg")
+                property bool useDefault: false
+                source: useDefault || !view.portrait.toString() ? fallback : view.portrait
+                onStatusChanged: {
+                    if (status === Image.Error && source !== fallback) useDefault = true
+                }
+                Connections {
+                    target: view
+                    function onPortraitChanged() { portraitImage.useDefault = false }
+                }
                 fillMode: Image.PreserveAspectCrop
                 sourceSize: Qt.size(192,192)
                 layer.enabled: true
+            }
+            Canvas {
+                id: softwareFace
+                anchors.fill: portraitImage
+                visible: GraphicsInfo.api === GraphicsInfo.Software && portraitImage.status === Image.Ready
+                readonly property url picture: portraitImage.source
+                function refresh() {
+                    if (!visible || !available) return
+                    if (isImageLoaded(picture)) requestPaint()
+                    else loadImage(picture)
+                }
+                onAvailableChanged: refresh()
+                onVisibleChanged: refresh()
+                onPictureChanged: refresh()
+                onImageLoaded: requestPaint()
+                onPaint: {
+                    if (!visible || !isImageLoaded(picture)) return
+                    const c = getContext("2d")
+                    c.reset()
+                    c.beginPath()
+                    c.arc(width/2, height/2, width/2, 0, 2*Math.PI)
+                    c.clip()
+                    const w = portraitImage.paintedWidth
+                    const h = portraitImage.paintedHeight
+                    c.drawImage(picture, (width-w)/2, (height-h)/2, w, h)
+                }
             }
             Rectangle {
                 id: disk
@@ -181,7 +216,7 @@ FocusScope {
         }
         TextField {
             id: account
-            width: 310; height: 34
+            width: 341; height: 34
             text: view.userName
             readOnly: !view.live || view.busy
             placeholderText: "Имя пользователя"
@@ -194,7 +229,7 @@ FocusScope {
             onAccepted: if (view.live) password.forceActiveFocus()
         }
         Rectangle {
-            width: 310; height: 52; radius: 13
+            width: 341; height: 52; radius: 13
             color: "#23ffffff"
             border.color: password.activeFocus ? "#77c3e6fb" : "#3bffffff"
             TextField {
@@ -232,7 +267,7 @@ FocusScope {
                 hoverEnabled: true
                 background: Rectangle {
                     radius: 9
-                    color: submit.down ? "#85c7db" : submit.hovered ? "#dffaff" : "#bef4ff"
+                    color: submit.down ? "#a493e4" : submit.hovered ? "#d6cbff" : "#baacff"
                     border.color: submit.visualFocus ? "white" : "transparent"
                     Behavior on color { ColorAnimation { duration: 130 } }
                 }
