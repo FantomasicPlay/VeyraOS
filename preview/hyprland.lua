@@ -73,8 +73,60 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURC
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " up"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.py") .. " down"))
 
+-- The panel sends set/unset_minimized for a particular Wayland handle.
+-- Hyprland forwards these as window.minimize, including identical titles.
+local hidden = "special:minimized"
+local saved = {}
+local modes = { [1] = "maximized", [2] = "fullscreen" }
+
+local function setMode(win, mode, action)
+    if mode then
+        hl.dispatch(hl.dsp.window.fullscreen({ window = win, mode = mode, action = action }))
+    end
+end
+
+function veyraMinimize(win, minimize)
+    if not win or not win.mapped or not win.workspace then return end
+    local ws, id = win.workspace, win.address
+    if minimize then
+        if ws.special then return end
+        local state = {
+            workspace = ws.id and tostring(ws.id) or ("name:" .. ws.name),
+            mode = modes[win.fullscreen]
+        }
+        saved[id] = state
+        -- Move the floating window with its original geometry intact.
+        setMode(win, state.mode, "unset")
+        hl.dispatch(hl.dsp.window.move({ window = win, workspace = hidden, follow = false }))
+        if win.workspace and win.workspace.addressable_name ~= hidden then
+            saved[id] = nil
+            setMode(win, state.mode, "set")
+        end
+    elseif ws.addressable_name == hidden then
+        -- Existing minimized windows survive a config reload without Lua state.
+        local state = saved[id]
+        local target = state and state.workspace or hl.get_active_workspace()
+        if not target then return end
+        hl.dispatch(hl.dsp.window.move({ window = win, workspace = target, follow = true }))
+        if not win.workspace or win.workspace.addressable_name == hidden then return end
+        saved[id] = nil
+        if state then setMode(win, state.mode, "set") end
+    end
+end
+
+hl.on("window.minimize", veyraMinimize)
+hl.on("window.close", function(win) saved[win.address] = nil end)
+
+-- Dismiss the overlay left open by the old Super+M binding.
+hl.on("config.reloaded", function()
+    if not hl.get_active_special_workspace then return end
+    local ws = hl.get_active_special_workspace()
+    if ws and ws.addressable_name == hidden then
+        hl.dispatch(hl.dsp.workspace.toggle_special("minimized"))
+    end
+end)
+
 -- Hyprbars reloads the config after loading. Keep bare sessions usable.
-hl.bind("SUPER + M", hl.dsp.workspace.toggle_special("minimized"))
 if hl.plugin and hl.plugin.hyprbars then
     local maximize = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" })']]
     hl.config({
@@ -106,5 +158,5 @@ if hl.plugin and hl.plugin.hyprbars then
     end
     light("rgba(ff706bb8)", "×", "hyprctl dispatch 'hl.dsp.window.close()'")
     light("rgba(51e58ab8)", "+", maximize)
-    light("rgba(ffca55b8)", "−", [[hyprctl dispatch 'hl.dsp.window.move({ workspace = "special:minimized", follow = false })']])
+    light("rgba(ffca55b8)", "−", "hyprctl eval 'veyraMinimize(hl.get_active_window(), true)'")
 end
