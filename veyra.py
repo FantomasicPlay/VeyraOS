@@ -224,6 +224,17 @@ def glass_preview():
 
 
 def main():
+    if sys.argv[1:2] == ["boot"]:
+        args = sys.argv[2:]
+        if args == ["--preview"]:
+            sys.exit(sp.call(["bash", "boot/frost/preview.sh"], cwd=ROOT))
+        if args not in ([], ["--check"], ["--undo"]):
+            sys.exit("veyra boot [--check | --preview | --undo]")
+        sys.exit(sp.call(["sudo", "/usr/bin/python3", "-I", str(ROOT / "boot/frost/install.py"), *args], cwd=ROOT))
+    if sys.argv[1:] == ["login-preview"]:
+        if not shutil.which("qs"):
+            sys.exit("Для превью нужен Quickshell (qs).")
+        sys.exit(sp.call(["qs", "-p", str(ROOT / "login/preview.qml")], cwd=ROOT))
     if sys.argv[1:] == ["genie"]:
         try:
             result = sp.run([sys.executable, "preview/genie.py", "install"], cwd=ROOT)
@@ -248,11 +259,13 @@ def main():
         login(len(sys.argv)==3)
         return
     if sys.argv[1:] in (["splash"],["splash","--undo"],["iso"]):
+        if sys.argv[1] == "splash" and Path("/boot/grub/veyra-frost").exists():
+            sys.exit("Сначала выполни veyra boot --undo. Plymouth пересоздаёт меню GRUB.")
         script="iso/build.sh" if sys.argv[1]=="iso" else "boot/install.sh"
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra update | boot [--check | --preview | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl

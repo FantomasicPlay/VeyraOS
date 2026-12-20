@@ -1,20 +1,20 @@
-# Veyra Boot 01 | Two-entry QEMU preview
+# Veyra Boot 01 | Frost
 title-text: ""
 desktop-color: "#090C19"
 
 + image {
     file = "brand.png"
     left = 50%-120
-    top = 50%-128
+    top = 50%-162
     width = 240
     height = 66
 }
 
 + boot_menu {
     left = 50%-186
-    top = 50%-26
+    top = 50%-60
     width = 372
-    height = 136
+    height = 204
     item_pixmap_style = "idle_*.png"
     selected_item_pixmap_style = "focus_*.png"
     item_font = "Veyra Regular 19"
@@ -35,9 +35,9 @@ desktop-color: "#090C19"
 + image {
     file = "panel.png"
     left = 50%-197
-    top = 50%-37
+    top = 50%-71
     width = 394
-    height = 158
+    height = 226
 }
 
 + image {
@@ -46,4 +46,16 @@ desktop-color: "#090C19"
     top = 100%-74
     width = 280
     height = 32
+}
+
++ label {
+    id = "__timeout__"
+    text = "Автозагрузка через %d с"
+    font = "Veyra Regular 19"
+    color = "#ADBAD4"
+    align = "center"
+    left = 0
+    width = 100%
+    top = 50%+175
+    height = 28
 }
