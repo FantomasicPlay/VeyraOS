@@ -224,6 +224,10 @@ def glass_preview():
 
 
 def main():
+    if sys.argv[1:2] == ["rdp"]:
+        if len(sys.argv) != 3 or sys.argv[2] not in ("enable", "disable", "status", "restart"):
+            sys.exit("veyra rdp enable | disable | status | restart")
+        sys.exit(sp.call([sys.executable, "-I", ROOT / "remote/rdp.py", sys.argv[2]]))
     if sys.argv[1:2] == ["signin"]:
         args = sys.argv[2:]
         if args not in ([], ["--undo"], ["--check"], ["--update"]):
@@ -281,7 +285,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra update | rdp enable/disable/status/restart | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl

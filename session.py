@@ -85,6 +85,8 @@ def main(action):
     if action=="start":
         import veyra
         notifications()
+        if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and (Path.home()/".local/state/veyra/rdp/enabled").exists():
+            sp.Popen([sys.executable, "-I", ROOT/"remote/rdp.py", "_login"])
         if not any(veyra.owned(int(p.name)) for p in Path("/proc").iterdir() if p.name.isdecimal()):
             try: veyra.start()
             except (OSError,SystemExit): sp.Popen(["foot"])
