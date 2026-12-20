@@ -10,15 +10,6 @@ desktop-color: "#090C19"
     height = 66
 }
 
-# A separate panel avoids GRUB's minimum list height.
-+ image {
-    file = "panel.png"
-    left = 50%-197
-    top = 50%-37
-    width = 394
-    height = 158
-}
-
 + boot_menu {
     left = 50%-186
     top = 50%-26
@@ -37,6 +28,16 @@ desktop-color: "#090C19"
     item_padding = 0
     item_spacing = 22
     scrollbar = false
+}
+
+# GRUB paints the last declared component first. Keep the backdrop below
+# the menu in this file so it is drawn behind the selectable rows.
++ image {
+    file = "panel.png"
+    left = 50%-197
+    top = 50%-37
+    width = 394
+    height = 158
 }
 
 + image {
