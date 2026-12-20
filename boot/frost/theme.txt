@@ -1,41 +1,48 @@
-# Veyra Boot 01 | Frost
+# Veyra Boot 01 | Two-entry QEMU preview
 title-text: ""
-desktop-color: "#070d1c"
-desktop-image: "earth.png"
-desktop-image-scale-method: "crop"
+desktop-color: "#090C19"
 
 + image {
     file = "brand.png"
-    left = 50%-148
-    top = 50%-132
-    width = 296
-    height = 68
+    left = 50%-120
+    top = 50%-128
+    width = 240
+    height = 66
+}
+
+# A separate panel avoids GRUB's minimum list height.
++ image {
+    file = "panel.png"
+    left = 50%-197
+    top = 50%-37
+    width = 394
+    height = 158
 }
 
 + boot_menu {
-    left = 50%-208
-    top = 50%-46
-    width = 416
-    height = 144
-    menu_pixmap_style = "frost_*.png"
+    left = 50%-186
+    top = 50%-26
+    width = 372
+    height = 136
+    item_pixmap_style = "idle_*.png"
     selected_item_pixmap_style = "focus_*.png"
-    item_font = "Veyra Regular 20"
-    selected_item_font = "Veyra Regular 20"
-    item_color = "#DDE6FA"
+    item_font = "Veyra Regular 19"
+    selected_item_font = "Veyra Regular 19"
+    item_color = "#E1E8F6"
     selected_item_color = "#FFFFFF"
-    icon_width = 32
-    icon_height = 32
-    item_icon_space = 16
+    icon_width = 36
+    icon_height = 36
+    item_icon_space = 18
     item_height = 46
-    item_padding = 5
-    item_spacing = 4
+    item_padding = 0
+    item_spacing = 22
     scrollbar = false
 }
 
 + image {
     file = "keys.png"
-    left = 50%-180
-    top = 100%-64
-    width = 360
-    height = 36
+    left = 50%-140
+    top = 100%-74
+    width = 280
+    height = 32
 }
