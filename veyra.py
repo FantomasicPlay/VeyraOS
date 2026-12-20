@@ -226,8 +226,8 @@ def glass_preview():
 def main():
     if sys.argv[1:2] == ["signin"]:
         args = sys.argv[2:]
-        if args not in ([], ["--undo"], ["--check"]):
-            sys.exit("veyra signin [--check | --undo]")
+        if args not in ([], ["--undo"], ["--check"], ["--update"]):
+            sys.exit("veyra signin [--check | --update | --undo]")
         if not args or args == ["--check"]:
             if ROOT != Path.home() / "VeyraOS" or not os.access(BIN, os.X_OK):
                 sys.exit("Нужна рабочая сборка ~/VeyraOS/build/veyra.")
@@ -278,7 +278,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | boot [--check | --preview | --quiet | --undo] | signin [--check | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra update | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl

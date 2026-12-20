@@ -8,11 +8,13 @@ import re
 import shutil
 import subprocess as sp
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 THEME = Path("/usr/share/sddm/themes/veyra-frost")
 SESSION = Path("/usr/share/wayland-sessions/veyra.desktop")
 LAUNCH = Path("/usr/local/bin/veyra-session")
+XSETUP = Path("/usr/local/bin/veyra-xsetup")
 CONF = Path("/etc/sddm.conf.d/90-veyra-frost.conf")
 DM = Path("/etc/systemd/system/display-manager.service")
 STATE = Path("/var/lib/veyra/signin.json")
@@ -35,7 +37,8 @@ def payload(user):
     files[THEME / "veyra.svg"] = (ROOT / "boot/veyra.svg").read_bytes()
     files[SESSION] = (ROOT / "login/veyra.desktop").read_bytes()
     files[LAUNCH] = (ROOT / "login/veyra-session").read_bytes()
-    files[CONF] = b"[General]\nDisplayServer=x11\n[Theme]\nCurrent=veyra-frost\n"
+    files[XSETUP] = (ROOT / "login/veyra-xsetup").read_bytes()
+    files[CONF] = b"[General]\nDisplayServer=x11\n[X11]\nDisplayCommand=/usr/local/bin/veyra-xsetup\n[Theme]\nCurrent=veyra-frost\n"
     return files
 
 
@@ -62,11 +65,66 @@ def undo():
     print("После перезагрузки вернётся прежний вход.")
 
 
-def setup(dry):
+def put(path, data, mode):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
+        temp = Path(out.name)
+        out.write(data)
+    try:
+        temp.chmod(mode)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def update_theme(files):
+    record = json.loads(STATE.read_text())
+    known = record["files"]
+    check(set(known) in (set(map(str, files)), set(map(str, files)) - {str(XSETUP)}),
+          "Неизвестный состав прежней установки.")
+    edits = {}
+    for path, data in files.items():
+        check(not path.is_symlink(), f"Обнаружена ссылка: {path}")
+        if str(path) in known:
+            old = path.read_bytes()
+            check(checksum(old) == known[str(path)], f"Файл изменён вручную: {path}")
+            if old == data:
+                continue
+            edits[path] = (old, path.stat().st_mode & 0o777)
+        else:
+            check(not path.exists(), f"Файл уже существует: {path}")
+            edits[path] = (None, 0)
+    if not edits:
+        print("Тема входа уже обновлена.")
+        return
+    done = []
+    try:
+        for path in edits:
+            put(path, files[path], 0o755 if path in (LAUNCH, XSETUP) else 0o644)
+            done.append(path)
+        record["files"] = {str(p): checksum(v) for p, v in files.items()}
+        put(STATE, json.dumps(record).encode(), 0o600)
+    except BaseException:
+        for path in reversed(done):
+            old, mode = edits[path]
+            if old is None:
+                path.unlink()
+            else:
+                put(path, old, mode)
+        raise
+    print("Тема обновлена. Изменения вступят в силу при следующем запуске SDDM.")
+
+
+def setup(dry, update=False):
     user = os.environ.get("SUDO_USER", "")
     check(re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.-]*", user) and user != "root",
           "Запусти veyra signin без sudo.")
     check(Path(pwd.getpwnam(user).pw_dir) / "VeyraOS" == ROOT, "Ожидается ~/VeyraOS.")
+    check(Path("/usr/bin/setxkbmap").is_file(), "Установи xorg-setxkbmap и inter-font.")
+    sp.run(["sh", "-n", ROOT / "login/veyra-xsetup"], check=True)
+    if update:
+        check(STATE.exists(), "Сначала выполни veyra signin.")
+        update_theme(payload(user))
+        return
     check(not STATE.exists(), "Уже установлено. Для отката — veyra signin --undo")
     check(not os.path.lexists(DM) and sp.run(["systemctl", "is-active", "--quiet", "sddm.service"]).returncode != 0,
           "Уже настроен дисплейный менеджер. Его настройки оставлены без изменений.")
@@ -98,7 +156,7 @@ def setup(dry):
             with path.open("xb") as dest:
                 created.append(path)
                 dest.write(data)
-            path.chmod(0o755 if path == LAUNCH else 0o600 if path == STATE else 0o644)
+            path.chmod(0o755 if path in (LAUNCH, XSETUP) else 0o600 if path == STATE else 0o644)
         enabling = True
         sp.run(["systemctl", "enable", "sddm.service"], check=True)
         check(DM.resolve().name == "sddm.service", "Не создан display-manager.service.")
@@ -119,11 +177,11 @@ def setup(dry):
 
 if __name__ == "__main__":
     try:
-        check(os.geteuid() == 0 and sys.argv[1:] in ([], ["--check"], ["--undo"]), "Используй veyra signin.")
+        check(os.geteuid() == 0 and sys.argv[1:] in ([], ["--check"], ["--undo"], ["--update"]), "Используй veyra signin.")
         os.umask(0o022)
         if sys.argv[1:] == ["--undo"]:
             undo()
         else:
-            setup("--check" in sys.argv)
+            setup("--check" in sys.argv, "--update" in sys.argv)
     except (ValueError, KeyError, OSError, sp.CalledProcessError) as err:
         sys.exit(f"Veyra Sign-in: {err}")

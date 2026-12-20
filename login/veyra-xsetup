@@ -1,0 +1,6 @@
+#!/bin/sh
+# Only the SDDM X11 greeter. Hyprland manages its own keyboard.
+if [ -x /usr/share/sddm/scripts/Xsetup ]; then
+    /usr/share/sddm/scripts/Xsetup
+fi
+/usr/bin/setxkbmap -layout us,ru -option grp:alt_shift_toggle || echo "Veyra: cannot set greeter layouts" >&2
