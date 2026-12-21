@@ -6,7 +6,10 @@ Item {
     property string selected: ""
     property bool listing: false
     readonly property var app: tasks.groups.find(a => a.group === selected) || ({rows:[]})
-    readonly property var rows: app.rows
+    readonly property bool cycling: selected === "@tabs"
+    property var tabRows: []
+    property int cursor: -1
+    readonly property var rows: cycling ? tabRows : app.rows
     function activate(id) {
         tasks.hide()
         tasks.act(id, "activate")
@@ -19,7 +22,13 @@ Item {
             cards.positionViewAtBeginning()
             list.positionViewAtBeginning()
         }
-        function onDismissed() { root.selected = "" }
+        function onTabSelection(rows,index) {
+            root.tabRows=rows
+            root.cursor=index
+            cards.currentIndex=index
+            cards.positionViewAtIndex(index,ListView.Contain)
+        }
+        function onDismissed() { root.selected = ""; root.tabRows=[]; root.cursor=-1 }
     }
     HoverHandler {
         onHoveredChanged: {
@@ -52,9 +61,19 @@ Item {
             property var win: root.rows[index] || ({})
             property int handle: win.id || 0
             property string shot: ""
+            onWinChanged: if(request) request.restart()
+            Timer {
+                interval: 900; repeat: true
+                running: card.visible && card.handle > 0 && (point.hovered || !card.shot)
+                onTriggered: request.restart()
+            }
             width: Math.min(240,cards.width)
             height: cards.height
-            onHandleChanged: { shot=""; if(request) request.restart() }
+            onHandleChanged: {
+                shot=""
+                if(request) request.restart()
+                if(point && point.hovered && locate) locate.restart()
+            }
             Timer {
                 id: request; interval: 90; running: true
                 onTriggered: if(card.handle && card.x+card.width > cards.contentX &&
@@ -71,15 +90,26 @@ Item {
             Rectangle {
                 anchors.fill: parent; anchors.margins: 4; radius: 7
                 color: point.hovered ? "#32ffffff" : "#55081020"
-                border.color: card.win.active ? "#a6ffffff" : "#22ffffff"
-                HoverHandler { id: point }
+                border.width: root.cycling && root.cursor===card.index ? 3 : 1
+                border.color: root.cycling ? (root.cursor===card.index ? "#a3d8ff" : "#22ffffff") : card.win.active ? "#a6ffffff" : "#22ffffff"
+                HoverHandler {
+                    id: point
+                    onHoveredChanged: {
+                        if(hovered) locate.restart()
+                        else { locate.stop(); tasks.unlocate(card.handle) }
+                    }
+                }
+                Timer {
+                    id: locate; interval: 140
+                    onTriggered: if(point.hovered && !root.cycling) tasks.locate(card.handle)
+                }
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.activate(card.handle)
                 }
                 Image {
                     x: 10; y: 8; width: 20; height: 20
-                    source: "image://theme/"+encodeURIComponent(root.app.icon || "application-x-executable")
+                    source: "image://theme/"+encodeURIComponent(card.win.icon || root.app.icon || "application-x-executable")
                 }
                 Text {
                     x: 36; y: 9; width: parent.width-70
@@ -89,6 +119,7 @@ Item {
                 }
                 Rectangle {
                     anchors.right: parent.right; anchors.rightMargin: 4; y: 4
+                    visible: !root.cycling
                     width: 28; height: 28; radius: 6
                     color: closeArea.containsMouse ? "#dd4455" : "transparent"
                     Text { anchors.centerIn: parent; text: "×"; font.pixelSize: 20; color: "white" }
@@ -101,7 +132,7 @@ Item {
                     x: 6; y: 36; width: parent.width-12; height: parent.height-42
                     Image {
                         anchors.centerIn: parent; width: 52; height: 52
-                        source: "image://theme/"+encodeURIComponent(root.app.icon || "application-x-executable")
+                        source: "image://theme/"+encodeURIComponent(card.win.icon || root.app.icon || "application-x-executable")
                         visible: thumbnail.status !== Image.Ready
                     }
                     Image {

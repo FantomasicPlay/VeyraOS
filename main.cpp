@@ -21,12 +21,29 @@ public:
     }
 };
 
+class WindowOutline : public QQuickPaintedItem {
+public:
+    using QQuickPaintedItem::QQuickPaintedItem;
+    QImage frame;
+    void paint(QPainter *p) override {
+        if(!frame.isNull()){
+            p->setRenderHint(QPainter::SmoothPixmapTransform);
+            p->drawImage(boundingRect().toRect(),frame);
+        }
+        p->setRenderHint(QPainter::Antialiasing);
+        p->setBrush(QColor(119,193,255,36));
+        p->setPen(QPen(QColor(164,218,255,240),3));
+        p->drawRoundedRect(boundingRect().adjusted(2,2,-2,-2),10,10);
+    }
+};
+
 class Shell : public QObject {
     Q_OBJECT
 public:
     Tasks tasks;
     SystemStatus status;
     QQuickView menu, panel, popup, quick;
+    QQuickWindow marker;
     QVariantList apps, pins;
     Shell() {
         GList *list = g_app_info_get_all();
@@ -135,6 +152,32 @@ public:
     }
     bool setupPopup() {
         using W=LayerShellQt::Window;
+        marker.setColor(Qt::transparent);
+        marker.setFlags(Qt::FramelessWindowHint|Qt::WindowTransparentForInput|Qt::WindowDoesNotAcceptFocus);
+        auto mark=W::get(&marker);
+        mark->setScope("veyra-outline");
+        mark->setLayer(W::LayerTop);
+        mark->setAnchors(QFlags<W::Anchor>{W::AnchorLeft,W::AnchorTop});
+        mark->setExclusiveZone(-1);
+        mark->setKeyboardInteractivity(W::KeyboardInteractivityNone);
+        auto ink=new WindowOutline(marker.contentItem());
+        connect(&tasks,&Tasks::refreshOutline,this,[ink](QImage frame){
+            ink->frame=frame; ink->update();
+        });
+        connect(&tasks,&Tasks::outline,this,[this,mark,ink](QRect rect,QImage frame){
+            ink->frame=frame; ink->update();
+            if(!rect.isValid() || !popup.isVisible()){ marker.hide(); return; }
+            auto screen=QGuiApplication::screenAt(rect.center());
+            if(!screen) return;
+            marker.setScreen(screen);
+            const auto origin=screen->geometry().topLeft();
+            const auto area=rect.intersected(screen->geometry()).translated(-origin);
+            mark->setMargins(QMargins(area.x(),area.y(),0,0));
+            mark->setDesiredSize(area.size());
+            ink->setSize(area.size());
+            marker.resize(area.size());
+            marker.show();
+        });
         popup.setColor(Qt::transparent);
         popup.setResizeMode(QQuickView::SizeRootObjectToView);
         auto layer=W::get(&popup);
@@ -157,10 +200,13 @@ public:
                 auto a=v.toMap();
                 if(a["group"].toString()==k) count=a["rows"].toList().size();
             }
+            const bool tabs=k=="@tabs";
+            if(tabs) count=x;
             QSize size(qMin(screen.width()-32,context?310:qMin(4,count)*240+20),
                        qMin(screen.height()-100,context?qMin(9,count)*38+108:204));
             int left=qBound(12,x+12-size.width()/2,screen.width()-size.width()-12);
-            layer->setMargins(QMargins(left,0,0,70));
+            if(tabs) left=(screen.width()-size.width())/2;
+            layer->setMargins(QMargins(left,0,0,tabs?(screen.height()-size.height())/2:70));
             layer->setDesiredSize(size);
             popup.resize(size);
             popup.show();

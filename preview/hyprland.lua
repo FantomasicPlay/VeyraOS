@@ -65,7 +65,6 @@ hl.bind("SHIFT + Print", hl.dsp.exec_cmd("python3 " .. quote(root .. "/session.p
 hl.bind("SUPER + Up", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind("SUPER + SHIFT + Up", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 hl.bind("ALT + F4", hl.dsp.window.close())
-hl.bind("ALT + Tab", hl.dsp.window.cycle_next())
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"))
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
@@ -113,6 +112,34 @@ function veyraMinimize(win, minimize)
         if state then setMode(win, state.mode, "set") end
     end
 end
+
+-- One ordered stream per compositor, including fast Alt+Tab releases.
+local tabPath = os.getenv("XDG_RUNTIME_DIR") .. "/hypr/" ..
+    (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "") .. "/veyra-tabs"
+local tabHeld = false
+local function sendTab(key)
+    local file = io.open(tabPath, "a")
+    if not file then return false end
+    file:write(key)
+    file:close()
+    return true
+end
+local function advance(key)
+    tabHeld = sendTab(key)
+    if not tabHeld then hl.dispatch(hl.dsp.window.cycle_next()) end
+end
+hl.bind("ALT + Tab", function() advance("+") end)
+hl.bind("ALT + SHIFT + Tab", function() advance("-") end)
+for _, key in ipairs({"Alt_L","Alt_R"}) do
+    hl.bind(key, function()
+        if tabHeld then sendTab("!") end
+        tabHeld = false
+    end, {release = true, ignore_mods = true, transparent = true, non_consuming = true})
+end
+hl.bind("ALT + Escape", function()
+    if tabHeld then sendTab("x") end
+    tabHeld = false
+end)
 
 hl.on("window.minimize", veyraMinimize)
 hl.on("window.close", function(win) saved[win.address] = nil end)

@@ -1,5 +1,7 @@
 #pragma once
 #include <QtCore>
+#include <climits>
+#include <algorithm>
 #include <QLocalSocket>
 #include <cstring>
 #include <unistd.h>
@@ -60,6 +62,17 @@ class Tasks : public QObject {
         const auto runtime=qEnvironmentVariable("XDG_RUNTIME_DIR");
         if(instance.isEmpty() || runtime.isEmpty()) return;
         const auto path=runtime+"/hypr/"+instance+"/.socket2.sock";
+        const auto tabPath=runtime+"/hypr/"+instance+"/veyra-tabs";
+        auto stream=new QFile(tabPath,this);
+        if(stream->open(QIODevice::ReadWrite|QIODevice::Unbuffered)){
+            stream->seek(stream->size());
+            auto watcher=new QFileSystemWatcher(this);
+            watcher->addPath(tabPath);
+            connect(watcher,&QFileSystemWatcher::fileChanged,this,[this,stream]{
+                const auto commands=stream->readAll();
+                for(char key:commands) tabCommand(key);
+            });
+        }
         auto events=new QLocalSocket(this);
         auto retry=new QTimer(this);
         retry->setSingleShot(true);
@@ -162,7 +175,9 @@ class Tasks : public QObject {
     QTimer refresh, dismiss;
     QSet<QProcess*> captures;
     QSet<int> geniePending;
-    int generation = 0;
+    int generation = 0, locationEpoch = 0, located = 0;
+    QHash<int,QString> thumbnails;
+    QSet<int> fetching;
     QString current;
     bool listing = false;
 
@@ -182,6 +197,8 @@ class Tasks : public QObject {
     }
     static void removeWindow(void *p) {
         auto w=win(p);
+        if(w->owner->located==w->id) w->owner->locate(0);
+        w->owner->thumbnails.remove(w->id);
         w->owner->windows.remove(w->id);
         w->owner->refresh.start();
         if(w->handle) zwlr_foreign_toplevel_handle_v1_destroy(w->handle);
@@ -248,6 +265,46 @@ class Tasks : public QObject {
         }
     }
 
+    QTimer tabTimeout;
+    QVariantList tabRows;
+    int tabIndex=0;
+    void tabCommand(char command){
+        if(command=='!' || command=='x'){
+            if(current!="@tabs") return;
+            const int id=tabRows.value(tabIndex).toMap()["id"].toInt();
+            hide();
+            if(command=='!' && windows.contains(id)) act(id,"activate");
+            return;
+        }
+        if(command!='+' && command!='-') return;
+        if(current!="@tabs"){
+            hide();
+            rebuild();
+            for(const auto &entry:items){
+                const auto group=entry.toMap();
+                for(const auto &v:group["rows"].toList()){
+                    auto row=v.toMap();
+                    const auto w=windows.value(row["id"].toInt());
+                    if(!w) continue;
+                    row["icon"]=group["icon"];
+                    row["rank"]=w->active ? INT_MAX : w->last;
+                    tabRows.append(row);
+                }
+            }
+            if(tabRows.isEmpty()) return;
+            std::stable_sort(tabRows.begin(),tabRows.end(),[](const QVariant &a,const QVariant &b){
+                return a.toMap()["rank"].toInt()>b.toMap()["rank"].toInt();
+            });
+            tabIndex=tabRows.first().toMap()["active"].toBool()?0:(command=='+'?-1:0);
+            current="@tabs";
+            listing=false;
+            emit openGroup(current,false,int(tabRows.size()));
+        }
+        const int n=int(tabRows.size());
+        tabIndex=(tabIndex+n+(command=='+'?1:-1))%n;
+        emit tabSelection(tabRows,tabIndex);
+        tabTimeout.start(12000);
+    }
     void rebuild(){
         QStringList order;
         QMap<QString,QVariantMap> apps;
@@ -298,7 +355,7 @@ class Tasks : public QObject {
         if(items!=result){
             items=result;
             emit changed();
-            if(!current.isEmpty() && (!found || (!listing && rowsFor(current).isEmpty()))) hide();
+            if(current!="@tabs" && !current.isEmpty() && (!found || (!listing && rowsFor(current).isEmpty()))) hide();
         }
     }
     QVariantList rowsFor(const QString &k) const {
@@ -313,11 +370,13 @@ public:
         refresh.setSingleShot(true);
         refresh.setInterval(25);
         connect(&refresh,&QTimer::timeout,this,&Tasks::rebuild);
+        tabTimeout.setSingleShot(true);
+        connect(&tabTimeout,&QTimer::timeout,this,[this]{if(current=="@tabs") hide();});
         dismiss.setSingleShot(true);
         dismiss.setInterval(380);
         connect(&dismiss,&QTimer::timeout,this,&Tasks::hide);
         rebuild();
-        watchLayout();
+        if(!QCoreApplication::arguments().contains("--check-ui")) watchLayout();
         display=wl_display_connect(nullptr);
         if(!display) return;
         static const wl_registry_listener reg{global,[](void*,wl_registry*,uint32_t){}};
@@ -333,6 +392,7 @@ public:
     }
     ~Tasks() override {
         for(auto p:captures.values()){p->disconnect(this); p->kill(); p->waitForFinished(250);}
+        for(auto p:findChildren<QProcess*>()) p->disconnect(this);
         qDeleteAll(windows);
         if(display) wl_display_disconnect(display);
     }
@@ -344,12 +404,18 @@ public:
             return;
         }
         if(geniePending.contains(id)) return;
+        const bool minimize=w->active && !w->minimized;
         geniePending.insert(id);
         auto p=new QProcess(this);
-        auto finish=[this,p,id](bool animated){
+        auto finish=[this,p,id,minimize](bool animated){
             if(!geniePending.remove(id)) return;
             p->deleteLater();
-            if(!animated) act(id,"toggle");
+            if(animated) return;
+            const auto target=windows.value(id);
+            if(!target) return;
+            if(minimize){
+                if(target->active && !target->minimized) act(id,"toggle");
+            } else if(!target->active || target->minimized) act(id,"activate");
         };
         connect(p,&QProcess::errorOccurred,this,[finish](QProcess::ProcessError error){
             if(error==QProcess::FailedToStart) finish(false);
@@ -357,7 +423,7 @@ public:
         connect(p,&QProcess::finished,this,[finish](int code,QProcess::ExitStatus status){
             finish(status==QProcess::NormalExit && !code);
         });
-        p->start("python3",{helper,"click",w->app,w->title,w->active?"minimize":"activate",
+        p->start("python3",{helper,"click",w->app,w->title,minimize?"minimize":"activate",
                              QString::number(x),QString::number(y)});
     }
     Q_INVOKABLE void act(int id,QString action){
@@ -373,22 +439,57 @@ public:
         wl_display_flush(display);
     }
     Q_INVOKABLE void showGroup(QString k,bool context,int x){
-        if(!context && rowsFor(k).isEmpty()) return;
+        if(current=="@tabs" || (!context && rowsFor(k).isEmpty())) return;
         if(current==k && listing==context){keep();return;}
         hide();
         current=k; listing=context;
         emit openGroup(k,context,x);
     }
     Q_INVOKABLE void keep(){dismiss.stop();}
-    Q_INVOKABLE void leave(){if(!current.isEmpty()) dismiss.start();}
+    Q_INVOKABLE void leave(){if(!current.isEmpty() && current!="@tabs") dismiss.start();}
     Q_INVOKABLE void hide(){
+        locate(0);
+        tabTimeout.stop(); tabRows.clear();
         dismiss.stop(); current.clear(); ++generation;
         for(auto p:captures.values()) p->kill();
         emit dismissed();
     }
+    Q_INVOKABLE void unlocate(int id){ if(located==id) locate(0); }
+    Q_INVOKABLE void locate(int id){
+        const int epoch=++locationEpoch;
+        located=id;
+        emit outline(QRect(),QImage());
+        const auto w=windows.value(id);
+        if(!w || current.isEmpty() || listing || !qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE")) return;
+        const QString app=w->app, title=w->title;
+        auto p=new QProcess(this);
+        connect(p,&QProcess::errorOccurred,p,[p](auto e){
+            if(e==QProcess::FailedToStart) p->deleteLater();
+        });
+        connect(p,&QProcess::finished,this,[this,p,epoch,app,title](int code,QProcess::ExitStatus status){
+            p->deleteLater();
+            if(epoch!=locationEpoch || code || status!=QProcess::NormalExit) return;
+            QRect box;
+            int matches=0;
+            for(const auto &value:QJsonDocument::fromJson(p->readAllStandardOutput()).array()){
+                const auto c=value.toObject();
+                if(!c["mapped"].toBool() || c["class"].toString()!=app || c["title"].toString()!=title) continue;
+                if(++matches>1) return;
+                const auto at=c["at"].toArray(), size=c["size"].toArray();
+                if(at.size()!=2 || size.size()!=2) return;
+                box=QRect(at[0].toInt(),at[1].toInt(),size[0].toInt(),size[1].toInt());
+            }
+            if(!box.isValid()) return;
+            emit outline(box,QImage::fromData(QByteArray::fromBase64(thumbnails.value(located).section(',',1).toLatin1())));
+        });
+        p->start("hyprctl",{"-j","clients"});
+        QTimer::singleShot(1000,p,&QProcess::kill);
+    }
     Q_INVOKABLE void preview(int id){
         auto w=windows.value(id);
-        if(!w || !w->handle || current.isEmpty() || listing || captures.size()>=4) return;
+        if(!w || !w->handle || current.isEmpty() || listing) return;
+        if(thumbnails.contains(id)) emit captured(id,thumbnails.value(id));
+        if(captures.size()>=4 || fetching.contains(id)) return;
         // The two protocols don't share object IDs. Never guess on ambiguous titles.
         QString token;
         int matches=0;
@@ -401,6 +502,8 @@ public:
         if(matches!=1 || token.isEmpty()) return;
         auto p=new QProcess(this);
         captures.insert(p);
+        fetching.insert(id);
+        connect(p,&QObject::destroyed,this,[this,id]{fetching.remove(id);});
         int epoch=generation;
         connect(p,&QProcess::errorOccurred,this,[this,p](QProcess::ProcessError e){
             if(e==QProcess::FailedToStart){captures.remove(p);p->deleteLater();}
@@ -415,12 +518,18 @@ public:
             QBuffer buf(&bytes);
             buf.open(QIODevice::WriteOnly);
             img.scaled(440,260,Qt::KeepAspectRatio,Qt::SmoothTransformation).save(&buf,"PNG");
-            emit captured(id,QStringLiteral("data:image/png;base64,")+QString::fromLatin1(bytes.toBase64()));
+            if(thumbnails.size()>=32 && !thumbnails.contains(id)) thumbnails.erase(thumbnails.begin());
+            thumbnails[id]=QStringLiteral("data:image/png;base64,")+QString::fromLatin1(bytes.toBase64());
+            emit captured(id,thumbnails[id]);
+            if(located==id) emit refreshOutline(img);
         });
         QTimer::singleShot(1800,p,&QProcess::kill);
         p->start("grim",{"-T",token,"-t","ppm","-"});
     }
 signals:
+    void outline(QRect rect,QImage image);
+    void refreshOutline(QImage image);
+    void tabSelection(QVariantList rows,int index);
     void layoutChanged();
     void changed();
     void openGroup(QString group,bool context,int x);

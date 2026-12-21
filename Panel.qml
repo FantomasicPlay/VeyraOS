@@ -72,10 +72,14 @@ Glass {
                     }
                     onClicked: {
                         showTimer.stop()
+                        if(entry.rows.length > 1) {
+                            open(false)
+                            return
+                        }
                         tasks.hide()
-                        if(entry.rows.length) {
+                        if(entry.rows.length === 1) {
                             const center=button.mapToItem(bar,button.width/2,button.height/2)
-                            tasks.clickDock(entry.recent,Math.round(center.x),Math.round(center.y))
+                            tasks.clickDock(entry.rows[0].id,Math.round(center.x),Math.round(center.y))
                         }
                         else launchApp()
                     }
