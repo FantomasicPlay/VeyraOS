@@ -25,7 +25,7 @@ check_disk(){
 check_disk
 info=$(lsblk -dnpo NAME,SIZE,MODEL "$disk")
 ui --title "2 / 6    Виртуальный диск" --msgbox "$info\n\nРазметка GPT. Для EFI выделяется 1 ГиБ, остальное занимает ext4." 11 68
-user=$(ui --title "3 / 6    Пользователь" --inputbox "Логин латиницей" 9 56 student)
+user=$(ui --title "3 / 6    Пользователь" --inputbox "Логин латиницей" 9 56 orbita)
 [[ $user =~ ^[a-z][a-z0-9_]{0,20}$ ]] || die "Invalid login"
 if getent passwd "$user" >/dev/null; then die "Reserved login"; fi
 zone=$(ui --title "4 / 6    Часовой пояс" --menu "Выбери часовой пояс" 12 60 3 Europe/Moscow Москва Europe/Amsterdam Амстердам UTC UTC)
