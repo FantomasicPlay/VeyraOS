@@ -1,6 +1,7 @@
 #pragma once
 #include <QtCore>
 #include <functional>
+#include <QtDBus>
 
 // Async only. A failed service must not freeze the layer surfaces.
 class SystemStatus final : public QObject {
@@ -15,6 +16,39 @@ class SystemStatus final : public QObject {
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(bool wifiBusy READ wifiBusy NOTIFY changed)
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
+    Q_PROPERTY(bool powerBusy READ powerBusy NOTIFY changed)
+    Q_PROPERTY(bool powerTest READ powerTest CONSTANT)
+    Q_PROPERTY(QStringList allowedActions READ allowedActions NOTIFY changed)
+    Q_PROPERTY(int microphone READ microphone NOTIFY changed)
+    Q_PROPERTY(bool micBusy READ micBusy NOTIFY changed)
+    int mic=-1;
+    bool micWriting=false, executing=false;
+    uint micVersion=0, checkVersion=0;
+    QStringList allowed;
+    const QString source=QStringLiteral("@DEFAULT_AUDIO_SOURCE@");
+    const QMap<QString,QString> methods{
+        {"suspend","Suspend"}, {"reboot","Reboot"},
+        {"poweroff","PowerOff"}, {"hibernate","Hibernate"}
+    };
+    void readMic(){
+        if(micWriting || running.contains("mic")) return;
+        auto version=micVersion;
+        command("mic","wpctl",{"get-volume",source},[this,version](bool ok,QString out){
+            if(version!=micVersion){ readMic(); return; }
+            mic=ok && out.startsWith("Volume:") ? (out.contains("MUTED") ? 0 : 1) : -1;
+            emit changed();
+        });
+    }
+    static QDBusMessage loginCall(const QString &method){
+        return QDBusMessage::createMethodCall("org.freedesktop.login1",
+            "/org/freedesktop/login1","org.freedesktop.login1.Manager",method);
+    }
+    void completePower(bool ok){
+        executing=false;
+        emit changed();
+        if(ok) emit powerDone();
+        else warn("Не удалось выполнить действие");
+    }
     int light=-1, nextLight=-1;
     bool lightBusy=false;
     void readLight(){
@@ -155,17 +189,72 @@ public:
         warn("Нужен пакет blueman");
         return false;
     }
-    Q_INVOKABLE void powerAction(QString action){
-        if(action!="suspend" && action!="poweroff" && action!="reboot" && action!="logout") return;
-        bool logout=action=="logout";
-        const bool hyprland = logout && qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW");
-        const QString program = hyprland ? "hyprctl" : logout ? "labwc" : "systemctl";
-        const QStringList args = hyprland ? QStringList{"eval", "hl.dispatch(hl.dsp.exit())"} : QStringList{logout ? QString("-e") : action};
-        command("power", program, args,
-            [this](bool ok,QString){
-                if(!ok) warn("Действие недоступно");
-                else emit powerDone();
-            });
+    int microphone() const { return mic; }
+    bool micBusy() const { return micWriting; }
+    Q_INVOKABLE void toggleMic(){
+        if(mic<0 || micWriting) return;
+        ++micVersion;
+        micWriting=true;
+        emit changed();
+        command("writeMic","wpctl",{"set-mute",source,mic ? "1" : "0"},[this](bool ok,QString){
+            micWriting=false;
+            mic=-1;
+            if(!ok) warn("Не удалось переключить микрофон");
+            emit changed();
+            readMic();
+        });
+    }
+    bool powerBusy() const { return executing; }
+    bool powerTest() const { return qEnvironmentVariable("ORBITA_POWER_TEST")=="1"; }
+    QStringList allowedActions() const { return allowed; }
+    Q_INVOKABLE void checkPower(){
+        const auto generation=++checkVersion;
+        allowed=QStringList{"logout"};
+        emit changed();
+        for(auto it=methods.cbegin();it!=methods.cend();++it){
+            auto call=loginCall("Can"+it.value());
+            auto watcher=new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call,4000),this);
+            connect(watcher,&QDBusPendingCallWatcher::finished,this,
+                [this,generation,action=it.key()](QDBusPendingCallWatcher *w){
+                    QDBusPendingReply<QString> reply=*w;
+                    w->deleteLater();
+                    if(generation!=checkVersion) return;
+                    if(reply.isError()){
+                        warn("Служба питания недоступна");
+                    } else if(reply.value()=="yes" || reply.value()=="challenge"){
+                        allowed.append(action);
+                        emit changed();
+                    }
+                });
+        }
+    }
+    Q_INVOKABLE void powerAction(const QString &action){
+        if(executing || !allowed.contains(action)) return;
+        if(powerTest()){
+            qInfo()<<"[power test]"<<action;
+            warn("Тестовый режим · команда не отправлена");
+            return;
+        }
+        executing=true;
+        emit changed();
+        if(action=="logout"){
+            const bool hypr=qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW") ||
+                            qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+            command("power",hypr ? "hyprctl" : "labwc",
+                hypr ? QStringList{"eval","hl.dispatch(hl.dsp.exit())"} : QStringList{"-e"},
+                [this](bool ok,QString){completePower(ok);});
+            return;
+        }
+        auto request=loginCall(methods.value(action));
+        request << true;
+        request.setInteractiveAuthorizationAllowed(true);
+        auto watcher=new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(request,120000),this);
+        connect(watcher,&QDBusPendingCallWatcher::finished,this,[this](QDBusPendingCallWatcher *w){
+            QDBusPendingReply<> reply=*w;
+            w->deleteLater();
+            if(reply.isError()) qWarning()<<reply.error().message();
+            completePower(!reply.isError());
+        });
     }
     int volume() const { return level; }
     int charge() const { return percent; }
@@ -181,6 +270,7 @@ public:
         connect(&clearTimer,&QTimer::timeout,this,[this]{message.clear(); emit changed();});
         connect(&audioTimer,&QTimer::timeout,this,&SystemStatus::readAudio);
         connect(&audioTimer,&QTimer::timeout,this,&SystemStatus::readLight);
+        connect(&audioTimer,&QTimer::timeout,this,&SystemStatus::readMic);
         connect(&wifiTimer,&QTimer::timeout,this,&SystemStatus::readWifi);
         connect(&powerTimer,&QTimer::timeout,this,&SystemStatus::readPower);
         audioTimer.start(3500);
@@ -193,7 +283,7 @@ public:
             p->disconnect(this); p->kill(); p->waitForFinished(250);
         }
     }
-    void refresh(){readLight();readPower();readAudio();readWifi();}
+    void refresh(){readMic();readLight();readPower();readAudio();readWifi();}
     Q_INVOKABLE void setVolume(int value){
         if(level<0) return;
         value=qBound(0,value,100);

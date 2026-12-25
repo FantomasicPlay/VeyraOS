@@ -66,7 +66,7 @@ public:
                 pins<<a; break;
             }
         }
-        tasks.init(pins,apps);
+        if(!QCoreApplication::arguments().contains("--check-ui")) tasks.init(pins,apps);
     }
     Q_INVOKABLE void toggle() {
         quick.hide();
@@ -123,6 +123,7 @@ public:
         content->setProperty("fromMenu", fromMenu);
         content->setProperty("page", page);
         status.refresh();
+        if(page=="power") status.checkPower();
         quick.show();
     }
     bool setupQuick(){

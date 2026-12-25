@@ -106,18 +106,30 @@ Item {
             }
         }
         Caption {
-            x: 73; y: 141; font.pixelSize: 13
+            x: 73; y: 141; font.pixelSize: 13; width: card.width-200
             text: !root.hasAudio ? "Нет звука · проверь wpctl" :
                   systemInfo.muted ? "Звук выключен" : "Громкость"
         }
         Caption {
-            y: 140; anchors.right: parent.right; anchors.rightMargin: 20
+            y: 140; anchors.right: parent.right; anchors.rightMargin: 72
             visible: root.hasAudio
             text: (gain.pressed ? Math.round(gain.value) : systemInfo.volume)+"%"
         }
+        ControlButton {
+            x: card.width-58; y: 145; height: 42; width: 42
+            enabled: systemInfo.microphone>=0 && !systemInfo.micBusy
+            selected: systemInfo.microphone===1
+            hint: systemInfo.microphone===1 ? "Выключить микрофон" : "Включить микрофон"
+            Accessible.name: hint
+            onInvoked: systemInfo.toggleMic()
+            StatusIcon {
+                anchors.centerIn: parent; kind: "mic"
+                off: systemInfo.microphone!==1
+            }
+        }
         Slider {
             id: gain
-            x: 66; y: 160; width: card.width-81; height: 34
+            x: 66; y: 160; width: card.width-133; height: 34
             from: 0; to: 100; stepSize: 1
             enabled: root.hasAudio
             value: Math.max(0,systemInfo.volume)
@@ -182,7 +194,7 @@ Item {
             ControlButton {
                 width: (card.width-42)/2; height: 48
                 Caption { anchors.centerIn: parent; text: "Питание" }
-                onInvoked: { root.pending=""; root.page="power" }
+                onInvoked: { root.pending=""; systemInfo.checkPower(); root.page="power" }
             }
         }
         }
@@ -190,20 +202,28 @@ Item {
             x: 16; y: 62; width: card.width-32; spacing: 10
             visible: root.page==="power"
             Repeater {
-                model: ["Сон","Перезагрузка","Выключение","Выйти из сеанса"]
+                model: [
+                    { key: "suspend", label: "Сон" },
+                    { key: "hibernate", label: "Гибернация" },
+                    { key: "reboot", label: "Перезагрузка" },
+                    { key: "poweroff", label: "Выключение" },
+                    { key: "logout", label: "Выйти из сеанса" }
+                ]
                 delegate: ControlButton {
-                    required property int index
-                    required property string modelData
-                    width: parent.width; height: 48
-                    selected: root.actionTitle===modelData && root.pending!==""
-                    Caption { anchors.centerIn: parent; text: parent.modelData }
+                    required property var modelData
+                    width: parent.width; height: 40
+                    readonly property bool available: systemInfo.allowedActions.indexOf(modelData.key)>=0
+                    visible: modelData.key!=="hibernate" || available
+                    enabled: available && !systemInfo.powerBusy
+                    selected: root.pending===modelData.key
+                    Caption { anchors.centerIn: parent; text: parent.modelData.label }
                     onInvoked: {
-                        root.pending=["suspend","reboot","poweroff","logout"][index]
-                        root.actionTitle=modelData
+                        root.pending=modelData.key
+                        root.actionTitle=modelData.label
                     }
                 }
             }
-            Caption { text: root.pending ? root.actionTitle+"?" : "Выбери действие"; font.pixelSize: 16 }
+            Caption { text: systemInfo.powerBusy ? "Выполняется…" : root.pending ? root.actionTitle+"?" : "Выбери действие"; font.pixelSize: 16 }
             Row {
                 spacing: 10
                 ControlButton {
@@ -212,7 +232,7 @@ Item {
                     onInvoked: backend.backFromPower()
                 }
                 ControlButton {
-                    width: (card.width-42)/2; height: 46; enabled: !!root.pending
+                    width: (card.width-42)/2; height: 46; enabled: !systemInfo.powerBusy && systemInfo.allowedActions.indexOf(root.pending)>=0
                     selected: true
                     Caption { anchors.centerIn: parent; text: "Подтвердить" }
                     onInvoked: { systemInfo.powerAction(root.pending); root.pending="" }
@@ -268,7 +288,7 @@ Item {
         Caption {
             x: 18; y: 422; width: parent.width-36; font.pixelSize: 12
             color: systemInfo.notice ? "#ffb9b1" : "#a9bcdb"
-            text: systemInfo.notice || "Veyra  0.5"
+            text: systemInfo.notice || (systemInfo.powerTest && root.page==="power" ? "Тестовый режим" : "Orbita OS")
         }
     }
 }

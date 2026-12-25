@@ -1,0 +1,18 @@
+name: Orbita shell
+on:
+  push:
+    branches: [orbita/system-controls]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and load QML in headless Labwc
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src archlinux:base-devel bash iso/ci.sh --ui-only

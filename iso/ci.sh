@@ -19,6 +19,7 @@ timeout 45 runuser -u tester -- env XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=he
     WLR_RENDERER=pixman QT_QUICK_BACKEND=software QT_QPA_PLATFORM=wayland \
     dbus-run-session -- labwc -S /tmp/check
 test -f /tmp/runtime/ui-ok
+if [[ ${1:-} == --ui-only ]]; then exit 0; fi
 bash iso/build.sh
 xorriso -indev out/VeyraOS-0.5-x86_64.iso -report_el_torito plain > /tmp/boot-report
 grep UEFI /tmp/boot-report
