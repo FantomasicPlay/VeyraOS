@@ -6,6 +6,9 @@ pacman -Syu --noconfirm --needed archiso cmake ninja qt6-base qt6-declarative qt
     python dbus ttf-dejavu squashfs-tools
 cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/build -j2
+# Headless Labwc needs no realtime scheduling. Run a plain copy without
+# file capabilities that Docker's default capability set cannot grant.
+install -m755 /usr/bin/labwc /tmp/labwc-headless
 useradd -m tester
 install -d -m700 -o tester /tmp/runtime
 cat >/tmp/check <<'END'
@@ -17,7 +20,7 @@ END
 chmod 755 /tmp/check
 timeout 45 runuser -u tester -- env XDG_RUNTIME_DIR=/tmp/runtime WLR_BACKENDS=headless \
     WLR_RENDERER=pixman QT_QUICK_BACKEND=software QT_QPA_PLATFORM=wayland \
-    dbus-run-session -- labwc -S /tmp/check
+    dbus-run-session -- /tmp/labwc-headless -S /tmp/check
 test -f /tmp/runtime/ui-ok
 if [[ ${1:-} == --ui-only ]]; then exit 0; fi
 bash iso/build.sh
