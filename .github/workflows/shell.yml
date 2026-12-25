@@ -14,5 +14,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test device adapters and boot transactions
+        run: |
+          python3 -B test_devices.py
+          python3 -B -m unittest discover -s boot/frost
       - name: Build and load QML in headless Labwc
         run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src archlinux:base-devel bash iso/ci.sh --ui-only

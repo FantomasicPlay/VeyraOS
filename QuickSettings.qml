@@ -16,7 +16,18 @@ Item {
         systemInfo.powerState==="Full" ? "Заряжено" :
         charging ? "Заряжается" :
         systemInfo.powerState==="Discharging" ? "От батареи" : "Питание"
-    Shortcut { sequence: "Escape"; onActivated: backend.closeQuick() }
+    function details(pageName) {
+        devices.open(pageName)
+        root.page = "devices"
+    }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if (root.page === "devices") devices.goBack()
+            else if (root.page === "power") backend.backFromPower()
+            else backend.closeQuick()
+        }
+    }
     MouseArea { anchors.fill: parent; onClicked: backend.closeQuick() }
     component Caption: Text {
         color: "#eff5ff"; font.pixelSize: 14
@@ -46,12 +57,15 @@ Item {
         id: card
         animateOpening: true
         width: Math.min(382,root.width-24); height: 454
+        transformOrigin: Item.Bottom
+        scale: Math.min(1, Math.max(0.1, (root.height-90)/height))
         radius: 13
         x: root.fromMenu ? Math.round((root.width-width)/2) : root.width-width-12
         anchors { bottom: parent.bottom; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
-            x: 20; y: 17; text: root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
+            x: devices.visible ? 60 : 20; y: 17; width: parent.width-x-52
+            text: devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -59,6 +73,19 @@ Item {
             y: 12; width: 32; height: 32
             onInvoked: backend.closeQuick()
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
+        }
+        ControlButton {
+            visible: devices.visible
+            x: 16; y: 12; width: 32; height: 32
+            hint: "Назад"
+            onInvoked: devices.goBack()
+            Caption { anchors.centerIn: parent; text: "‹"; font.pixelSize: 22 }
+        }
+        DevicePage {
+            id: devices
+            visible: root.page==="devices"
+            x: 16; y: 60; width: card.width-32; height: 349
+            onBack: root.page="main"
         }
         Item {
             anchors.fill: parent
@@ -68,7 +95,12 @@ Item {
             selected: root.online
             enabled: systemInfo.radio>=0 && !systemInfo.wifiBusy
             hint: root.online ? "Выключить Wi-Fi" : "Включить Wi-Fi"
-            onInvoked: systemInfo.toggleWifi()
+            onInvoked: {
+                if (root.online) {
+                    devices.askDisableWifi()
+                    root.page="devices"
+                } else systemInfo.setWifi(true)
+            }
             StatusIcon {
                 x: 13; anchors.verticalCenter: parent.verticalCenter
                 kind: "wifi"; value: systemInfo.strength; off: !root.online
@@ -90,8 +122,8 @@ Item {
         }
         ControlButton {
             x: card.width-66; y: 58; width: 50; height: 66
-            hint: "Выбрать сеть в nmtui"
-            onInvoked: { if(systemInfo.networks()) backend.closeQuick() }
+            hint: "Сети Wi-Fi"
+            onInvoked: root.details("wifi")
             Caption { anchors.centerIn: parent; font.pixelSize: 25; text: "›" }
         }
         ControlButton {
@@ -175,25 +207,36 @@ Item {
         StatusIcon { x: 18; y: 284; kind: "keyboard"; ink: "#d3c4ef" }
         Caption { x: 50; y: 286; text: "Раскладка" }
         Caption { y: 286; anchors.right: parent.right; anchors.rightMargin: 20; text: tasks.layoutCode }
-        StatusIcon {
-            x: 18; y: 315; kind: "battery"; charging: root.charging
+        ControlButton {
+            x: 16; y: 309; width: parent.width-32; height: 36
+            hint: "Режим питания"
+            onInvoked: root.details("profiles")
+            StatusIcon {
+            x: 9; y: 7; kind: "battery"; charging: root.charging
             value: Math.max(0,systemInfo.charge); ink: "#d3c4ef"
         }
-        Caption { x: 50; y: 317; text: root.batteryText }
+        Caption { x: 40; y: 9; width: parent.width-125; text: systemInfo.charge<0 ? "Режим питания" : root.batteryText }
         Caption {
-            y: 317; anchors.right: parent.right; anchors.rightMargin: 20
-            text: systemInfo.charge<0 ? "—" : systemInfo.charge+"%"
+            y: 9; anchors.right: parent.right; anchors.rightMargin: 36
+            text: systemInfo.charge<0 ? "" : systemInfo.charge+"%"
+        }
+        Caption { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: "›"; font.pixelSize: 20 }
         }
         Row {
             x: 16; y: 355; spacing: 10
             ControlButton {
-                width: (card.width-42)/2; height: 48
-                Caption { anchors.centerIn: parent; text: "Bluetooth" }
-                onInvoked: { if(systemInfo.bluetooth()) backend.closeQuick() }
+                width: (card.width-52)/3; height: 48
+                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: "Звук" }
+                onInvoked: root.details("sound")
             }
             ControlButton {
-                width: (card.width-42)/2; height: 48
-                Caption { anchors.centerIn: parent; text: "Питание" }
+                width: (card.width-52)/3; height: 48
+                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: "Bluetooth" }
+                onInvoked: root.details("bluetooth")
+            }
+            ControlButton {
+                width: (card.width-52)/3; height: 48
+                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: "Питание" }
                 onInvoked: { root.pending=""; systemInfo.checkPower(); root.page="power" }
             }
         }
@@ -204,16 +247,16 @@ Item {
             Repeater {
                 model: [
                     { key: "suspend", label: "Сон" },
-                    { key: "hibernate", label: "Гибернация" },
                     { key: "reboot", label: "Перезагрузка" },
                     { key: "poweroff", label: "Выключение" },
-                    { key: "logout", label: "Выйти из сеанса" }
+                    { key: "logout", label: "Выйти из сеанса" },
+                    { key: "hibernate", label: "Гибернация" }
                 ]
                 delegate: ControlButton {
                     required property var modelData
                     width: parent.width; height: 40
                     readonly property bool available: systemInfo.allowedActions.indexOf(modelData.key)>=0
-                    visible: modelData.key!=="hibernate" || available
+                    opacity: modelData.key==="hibernate" && !available ? 0 : enabled ? 1 : 0.6
                     enabled: available && !systemInfo.powerBusy
                     selected: root.pending===modelData.key
                     Caption { anchors.centerIn: parent; text: parent.modelData.label }

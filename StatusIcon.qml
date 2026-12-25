@@ -8,6 +8,7 @@ Canvas {
     property bool charging: false
     property color ink: "#eef6ff"
     width: 22; height: 22
+    onKindChanged: requestPaint()
     onValueChanged: requestPaint()
     onOffChanged: requestPaint()
     onChargingChanged: requestPaint()

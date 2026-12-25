@@ -21,6 +21,12 @@ class SystemStatus final : public QObject {
     Q_PROPERTY(QStringList allowedActions READ allowedActions NOTIFY changed)
     Q_PROPERTY(int microphone READ microphone NOTIFY changed)
     Q_PROPERTY(bool micBusy READ micBusy NOTIFY changed)
+    Q_PROPERTY(QVariantList deviceRows READ deviceRows NOTIFY devicesChanged)
+    Q_PROPERTY(bool deviceBusy READ deviceBusy NOTIFY devicesChanged)
+    Q_PROPERTY(QString deviceError READ deviceError NOTIFY devicesChanged)
+    QString requestedPage, error;
+    QVariantList rows;
+    bool fetching=false;
     int mic=-1;
     bool micWriting=false, executing=false;
     uint micVersion=0, checkVersion=0;
@@ -71,7 +77,7 @@ class SystemStatus final : public QObject {
     using Reply=std::function<void(bool,QString)>;
     const QString sink=QStringLiteral("@DEFAULT_AUDIO_SINK@");
 
-    void command(QString key,QString program,QStringList args,Reply reply){
+    void command(QString key,QString program,QStringList args,Reply reply,int timeoutMs=4500){
         if(running.contains(key)) return;
         auto p=new QProcess(this);
         running.insert(key,p);
@@ -91,7 +97,7 @@ class SystemStatus final : public QObject {
         connect(p,&QProcess::finished,this,[finish](int code,QProcess::ExitStatus exit){
             finish(code==0 && exit==QProcess::NormalExit);
         });
-        QTimer::singleShot(4500,p,&QProcess::kill);
+        QTimer::singleShot(timeoutMs,p,&QProcess::kill);
         p->start(program,args);
     }
     void warn(QString msg){
@@ -169,6 +175,49 @@ class SystemStatus final : public QObject {
         emit changed();
     }
 public:
+    QVariantList deviceRows() const { return rows; }
+    bool deviceBusy() const { return fetching; }
+    QString deviceError() const { return error; }
+    Q_INVOKABLE void loadDevices(const QString &page, const QString &selection){
+        static const QStringList pages{"sink","source","profiles","saved","nearby","bluetooth"};
+        if(!pages.contains(page)) return;
+        if(!selection.isEmpty()){
+            if(fetching || page!=requestedPage) return;
+            bool found=false;
+            for(const auto &item:rows){
+                const auto row=item.toMap();
+                if(row.value("key").toString()==selection && row.value("available").toBool())
+                    found=true;
+            }
+            if(!found) return;
+        }
+        requestedPage=page;
+        if(fetching) return;
+        QFile script(":/devices.py");
+        if(!script.open(QIODevice::ReadOnly)){
+            error="query"; rows.clear(); emit devicesChanged(); return;
+        }
+        fetching=true;
+        rows.clear();
+        error.clear();
+        emit devicesChanged();
+        command("devices","python3",{"-I","-X","utf8","-c",QString::fromUtf8(script.readAll()),page,selection},
+            [this,page,selection](bool ok,QString out){
+                fetching=false;
+                if(!selection.isEmpty()) refresh();
+                if(requestedPage!=page){
+                    loadDevices(requestedPage,{});
+                    return;
+                }
+                const auto data=QJsonDocument::fromJson(out.toUtf8()).object();
+                if(ok && data.value("items").isArray()){
+                    rows=data.value("items").toArray().toVariantList();
+                } else {
+                    error=selection.isEmpty() ? "query" : "change";
+                }
+                emit devicesChanged();
+            },40000);
+    }
     int brightness() const { return light; }
     Q_INVOKABLE void setBrightness(int percent){
         if(light<0) return;
@@ -295,11 +344,11 @@ public:
     Q_INVOKABLE void mute(){
         if(level>=0 && !writing) writeAudio({"set-mute",sink,"toggle"});
     }
-    Q_INVOKABLE void toggleWifi(){
-        if(enabled<0 || wifiWriting) return;
+    Q_INVOKABLE void setWifi(bool on){
+        if(enabled<0 || wifiWriting || bool(enabled)==on) return;
         ++netVersion;
         wifiWriting=true; emit changed();
-        command("writeWifi","nmcli",{"radio","wifi",enabled?"off":"on"},[this](bool ok,QString){
+        command("writeWifi","nmcli",{"radio","wifi",on?"on":"off"},[this](bool ok,QString){
             wifiWriting=false;
             if(!ok) warn("NetworkManager не изменил состояние Wi-Fi");
             emit changed();
@@ -314,6 +363,7 @@ public:
         return false;
     }
 signals:
+    void devicesChanged();
     void powerDone();
     void changed();
 };
