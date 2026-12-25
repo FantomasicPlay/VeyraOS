@@ -20,6 +20,8 @@ jobs:
           python3 -B -m unittest discover -s boot/frost
       - name: Check QuickSettings navigation with simulated hardware
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
           python3 -m venv "$RUNNER_TEMP/qt-tests"
           "$RUNNER_TEMP/qt-tests/bin/pip" install PySide6-Essentials==6.10.2
           "$RUNNER_TEMP/qt-tests/bin/python" -B test_quick.py
