@@ -8,6 +8,7 @@
 #include <algorithm>
 #include "Tasks.hpp"
 #include "SystemStatus.hpp"
+#include "NotificationFeed.hpp"
 
 class Icons : public QQuickImageProvider {
 public:
@@ -42,6 +43,7 @@ class Shell : public QObject {
 public:
     Tasks tasks;
     SystemStatus status;
+    NotificationFeed notifications;
     QQuickView menu, panel, popup, quick;
     QQuickWindow marker;
     QVariantList apps, pins;
@@ -121,6 +123,7 @@ public:
         tasks.hide();
         content->setProperty("pending", QString());
         content->setProperty("fromMenu", fromMenu);
+        if(page=="calendar") content->setProperty("month",QDateTime::currentDateTime());
         content->setProperty("page", page);
         status.refresh();
         if(page=="power") status.checkPower();
@@ -138,6 +141,10 @@ public:
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
         quick.rootContext()->setContextProperty("systemInfo",&status);
+        quick.rootContext()->setContextProperty("feed",&notifications);
+        connect(&quick,&QWindow::visibleChanged,this,[this](bool visible){
+            if(!visible) notifications.clear();
+        });
         quick.rootContext()->setContextProperty("tasks",&tasks);
         quick.rootContext()->setContextProperty("backend",this);
         quick.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));

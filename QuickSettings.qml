@@ -4,6 +4,10 @@ import QtQuick.Controls
 Item {
     id: root
     property string page: "main"
+    onPageChanged: {
+        if (page === "alerts") feed.open(false)
+        else feed.clear()
+    }
     property bool fromMenu: false
     property string pending: ""
     property string actionTitle: ""
@@ -23,7 +27,8 @@ Item {
     Shortcut {
         sequence: "Escape"
         onActivated: {
-            if (root.page === "devices") devices.goBack()
+            if (root.page === "alerts") root.page = "calendar"
+            else if (root.page === "devices") devices.goBack()
             else if (root.page === "power") backend.backFromPower()
             else backend.closeQuick()
         }
@@ -64,8 +69,8 @@ Item {
         anchors { bottom: parent.bottom; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
-            x: devices.visible ? 60 : 20; y: 17; width: parent.width-x-52
-            text: devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
+            x: devices.visible || alerts.visible ? 60 : 20; y: 17; width: parent.width-x-52
+            text: alerts.visible ? "Уведомления" : devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -75,10 +80,10 @@ Item {
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
         }
         ControlButton {
-            visible: devices.visible
+            visible: devices.visible || alerts.visible
             x: 16; y: 12; width: 32; height: 32
             hint: "Назад"
-            onInvoked: devices.goBack()
+            onInvoked: if (alerts.visible) root.page="calendar"; else devices.goBack()
             Caption { anchors.centerIn: parent; text: "‹"; font.pixelSize: 22 }
         }
         DevicePage {
@@ -284,13 +289,12 @@ Item {
         }
         Item {
             anchors.fill: parent; visible: root.page==="calendar"
-            onVisibleChanged: if(visible) root.month=new Date()
             readonly property int first: (new Date(root.month.getFullYear(),root.month.getMonth(),1).getDay()+6)%7
             readonly property int days: new Date(root.month.getFullYear(),root.month.getMonth()+1,0).getDate()
             id: cal
             Caption {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 64
-                text: root.month.toLocaleDateString(Qt.locale("ru_RU"), "MMMM yyyy")
+                text: Qt.locale("ru_RU").standaloneMonthName(root.month.getMonth())+" "+root.month.getFullYear()
                 font.pixelSize: 17; font.capitalization: Font.Capitalize
             }
             Repeater {
@@ -323,9 +327,91 @@ Item {
                 }
             }
             ControlButton {
-                x: 16; y: 372; height: 38; width: parent.width-32
+                x: 16; y: 372; height: 38; width: (parent.width-42)*0.4
                 Caption { anchors.centerIn: parent; text: "Сегодня" }
                 onInvoked: root.month=new Date()
+            }
+            ControlButton {
+                anchors.right: parent.right; anchors.rightMargin: 16
+                y: 372; height: 38; width: (parent.width-42)*0.6
+                Caption { anchors.centerIn: parent; text: "Уведомления  ›" }
+                onInvoked: root.page="alerts"
+            }
+        }
+        Item {
+            id: alerts
+            property string expandedId: ""
+            onVisibleChanged: expandedId=""
+            visible: root.page==="alerts"
+            x: 16; y: 60; width: card.width-32; height: 350
+            Row {
+                width: parent.width; spacing: 8
+                Repeater {
+                    model: ["Сейчас","История"]
+                    delegate: ControlButton {
+                        required property int index
+                        required property string modelData
+                        selected: feed.history === (index===1)
+                        width: (alerts.width-8)/2; height: 38
+                        Caption { anchors.centerIn: parent; text: parent.modelData }
+                        onInvoked: if (!selected) feed.open(index===1)
+                    }
+                }
+            }
+            ListView {
+                id: messages
+                width: parent.width; y: 48; height: 254
+                clip: true; spacing: 7
+                model: feed.items
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ControlButton {
+                    id: entry
+                    required property var modelData
+                    required property int index
+                    readonly property string uid: (feed.history ? "h" : "c") + (modelData.uid || ("i"+index))
+                    readonly property bool expanded: alerts.expandedId===uid
+                    width: messages.width-6; height: content.height+22
+                    onInvoked: alerts.expandedId=expanded ? "" : uid
+                    Column {
+                        id: content
+                        x: 12; y: 11; width: entry.width-24; spacing: 4
+                        Caption {
+                            width: parent.width
+                            color: "#cdb6ff"; font.pixelSize: 12
+                            maximumLineCount: 1
+                            text: entry.modelData.app || "Система"
+                        }
+                        Caption {
+                            width: parent.width; visible: !!text
+                            text: entry.modelData.title
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.Wrap
+                            maximumLineCount: entry.expanded ? 1000 : 1
+                        }
+                        Caption {
+                            width: parent.width; visible: !!text
+                            text: entry.modelData.body
+                            color: "#c5d6ef"; font.pixelSize: 13
+                            wrapMode: Text.Wrap
+                            maximumLineCount: entry.expanded ? 4096 : 2
+                        }
+                    }
+                }
+            }
+            Caption {
+                anchors.centerIn: parent; width: parent.width-16
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                visible: !messages.count
+                color: "#c5d6ef"
+                text: feed.loading ? "Загрузка…" : feed.failed ? "Служба уведомлений Mako недоступна" :
+                      feed.history ? "История пуста" : "Новых уведомлений нет"
+            }
+            ControlButton {
+                width: parent.width; y: 312; height: 38
+                enabled: !feed.loading
+                Caption { anchors.centerIn: parent; text: "Обновить" }
+                onInvoked: feed.open(feed.history)
             }
         }
         Caption {

@@ -18,5 +18,10 @@ jobs:
         run: |
           python3 -B test_devices.py
           python3 -B -m unittest discover -s boot/frost
+      - name: Check QuickSettings navigation with simulated hardware
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qt-tests"
+          "$RUNNER_TEMP/qt-tests/bin/pip" install PySide6-Essentials==6.10.2
+          "$RUNNER_TEMP/qt-tests/bin/python" -B test_quick.py
       - name: Build and load QML in headless Labwc
         run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src archlinux:base-devel bash iso/ci.sh --ui-only
