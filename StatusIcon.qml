@@ -8,6 +8,7 @@ Canvas {
     property bool charging: false
     property color ink: "#eef6ff"
     width: 22; height: 22
+    onKindChanged: requestPaint()
     onValueChanged: requestPaint()
     onOffChanged: requestPaint()
     onChargingChanged: requestPaint()
@@ -34,6 +35,12 @@ Canvas {
             c.globalAlpha=1
             c.beginPath(); c.arc(12,19,1.5,0,Math.PI*2); c.fill()
             if(off){c.beginPath(); c.moveTo(4,4); c.lineTo(20,20); c.stroke()}
+        } else if(kind==="mic"){
+            c.beginPath(); c.roundedRect(9,2,6,12,3,3); c.stroke()
+            c.beginPath(); c.arc(12,11,7,0,Math.PI); c.stroke()
+            c.beginPath(); c.moveTo(12,18); c.lineTo(12,22)
+            c.moveTo(9,22); c.lineTo(15,22); c.stroke()
+            if(off){c.beginPath(); c.moveTo(3,3); c.lineTo(21,21); c.stroke()}
         } else if(kind==="audio"){
             c.beginPath(); c.moveTo(3,9); c.lineTo(7,9); c.lineTo(12,5)
             c.lineTo(12,19); c.lineTo(7,15); c.lineTo(3,15); c.closePath(); c.stroke()

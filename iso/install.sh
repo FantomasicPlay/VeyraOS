@@ -46,7 +46,7 @@ pacstrap -K /mnt base linux linux-firmware mkinitcpio grub efibootmgr sudo nano 
     base-devel git cmake ninja qt6-base qt6-declarative qt6-svg layer-shell-qt glib2 labwc foot mesa \
     xorg-xwayland pcmanfm-qt qt6ct lxqt-policykit papirus-icon-theme swaybg ntfs-3g exfatprogs gvfs udisks2 \
     wayland wayland-protocols wlr-protocols libxkbcommon python ttf-dejavu \
-    pipewire-audio pipewire-pulse wireplumber rtkit blueman bluez bluez-utils brightnessctl \
+    libpulse power-profiles-daemon pipewire-audio pipewire-pulse wireplumber rtkit blueman bluez bluez-utils brightnessctl \
     mako libnotify grim slurp wl-clipboard plymouth librsvg
 genfstab -U /mnt > /mnt/etc/fstab
 cp -a /opt/veyra /mnt/opt/

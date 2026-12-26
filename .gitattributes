@@ -1,0 +1,7 @@
+# Keep Linux scripts and byte-checked GRUB resources stable on Windows checkouts.
+*.sh text eol=lf
+*.py text eol=lf
+boot/frost/theme.txt text eol=lf
+boot/frost/demo.cfg text eol=lf
+login/veyra-session text eol=lf
+login/veyra-xsetup text eol=lf

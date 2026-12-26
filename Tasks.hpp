@@ -1,5 +1,7 @@
 #pragma once
 #include <QtCore>
+#include "PanelPins.hpp"
+#include "TabCycle.hpp"
 #include <climits>
 #include <algorithm>
 #include <QLocalSocket>
@@ -170,6 +172,7 @@ class Tasks : public QObject {
         wl_keyboard_add_listener(keyboard,&listener,this);
     }
     QMap<int,Window*> windows;
+    PanelPins pinStore;
     QVariantList pinned, programs, items;
     int serial = 0;
     QTimer refresh, dismiss;
@@ -181,14 +184,7 @@ class Tasks : public QObject {
     QString current;
     bool listing = false;
 
-    static QString key(QString s) {
-        s = s.toLower();
-        if(s.endsWith(".desktop")) s.chop(8);
-        if(s=="brave-browser-stable" || s=="brave-browser" || s=="brave-bin" || s=="com.brave.browser") return "brave";
-        if(s=="footclient" || s=="foot-client") return "foot";
-        if(s=="pcmanfm-qt" || s=="org.pcmanfm-qt") return "pcmanfm-qt";
-        return s;
-    }
+    static QString key(const QString &s) { return PanelPins::key(s); }
     static Window *win(void *p) { return static_cast<Window*>(p); }
     static void done(void *p) {
         auto w=win(p);
@@ -200,6 +196,7 @@ class Tasks : public QObject {
         if(w->owner->located==w->id) w->owner->locate(0);
         w->owner->thumbnails.remove(w->id);
         w->owner->windows.remove(w->id);
+        w->owner->removeTab(w->id);
         w->owner->refresh.start();
         if(w->handle) zwlr_foreign_toplevel_handle_v1_destroy(w->handle);
         if(w->ext) ext_foreign_toplevel_handle_v1_destroy(w->ext);
@@ -266,20 +263,27 @@ class Tasks : public QObject {
     }
 
     QTimer tabTimeout;
-    QVariantList tabRows;
-    int tabIndex=0;
+    TabCycle tabs;
+    void removeTab(int id){
+        if(current!="@tabs" || !tabs.remove(id)) return;
+        if(tabs.rows().isEmpty()){ hide(); return; }
+        emit openGroup(current,false,int(tabs.rows().size()));
+        emit tabSelection(tabs.rows(),tabs.index());
+    }
     void tabCommand(char command){
         if(command=='!' || command=='x'){
             if(current!="@tabs") return;
-            const int id=tabRows.value(tabIndex).toMap()["id"].toInt();
+            const int id=tabs.selected();
             hide();
             if(command=='!' && windows.contains(id)) act(id,"activate");
             return;
         }
         if(command!='+' && command!='-') return;
+        const int step=command=='+' ? 1 : -1;
         if(current!="@tabs"){
             hide();
             rebuild();
+            QVariantList tabRows;
             for(const auto &entry:items){
                 const auto group=entry.toMap();
                 for(const auto &v:group["rows"].toList()){
@@ -292,17 +296,12 @@ class Tasks : public QObject {
                 }
             }
             if(tabRows.isEmpty()) return;
-            std::stable_sort(tabRows.begin(),tabRows.end(),[](const QVariant &a,const QVariant &b){
-                return a.toMap()["rank"].toInt()>b.toMap()["rank"].toInt();
-            });
-            tabIndex=tabRows.first().toMap()["active"].toBool()?0:(command=='+'?-1:0);
+            tabs.begin(std::move(tabRows),step);
             current="@tabs";
             listing=false;
-            emit openGroup(current,false,int(tabRows.size()));
-        }
-        const int n=int(tabRows.size());
-        tabIndex=(tabIndex+n+(command=='+'?1:-1))%n;
-        emit tabSelection(tabRows,tabIndex);
+            emit openGroup(current,false,int(tabs.rows().size()));
+        } else tabs.advance(step);
+        emit tabSelection(tabs.rows(),tabs.index());
         tabTimeout.start(12000);
     }
     void rebuild(){
@@ -323,7 +322,6 @@ class Tasks : public QObject {
                 if(key(a["startup"].toString())==k) {k=key(a["key"].toString()); break;}
             }
             if(!apps.contains(k)){
-                order<<k;
                 QVariantMap app{{"name",w->app},{"icon",w->app},{"key",""}};
                 for(auto v:programs){
                     auto a=v.toMap();
@@ -331,7 +329,12 @@ class Tasks : public QObject {
                         app=a; break;
                     }
                 }
-                apps[k]=app;
+                const int pin=pinStore.index(app.value("key").toString());
+                if(pin>=0) k=key(pinStore.keys().at(pin));
+                if(!apps.contains(k)){
+                    order<<k;
+                    apps[k]=app;
+                }
             }
             auto &a=apps[k];
             auto rows=a["rows"].toList();
@@ -348,6 +351,7 @@ class Tasks : public QObject {
         for(const auto &k:order){
             auto a=apps.value(k);
             a["group"]=k;
+            a["pinIndex"]=pinStore.keys().indexOf(a.value("key").toString());
             if(!a.contains("rows")) a["rows"]=QVariantList{};
             if(k==current) found=true;
             result.append(a);
@@ -365,8 +369,23 @@ class Tasks : public QObject {
 public:
     QString layoutCode() const { return language; }
     QVariantList groups() const { return items; }
-    void init(QVariantList pins,QVariantList all){
-        pinned=pins; programs=all;
+    Q_PROPERTY(QStringList pinKeys READ pinKeys NOTIFY changed)
+    QStringList pinKeys() const { return pinStore.keys(); }
+    Q_INVOKABLE bool isPinned(const QString &id) const { return pinStore.index(id)>=0; }
+    Q_INVOKABLE bool editPin(const QString &id,const QString &operation){
+        if(!pinStore.update(id,operation)) return false;
+        pinned=pinStore.apps();
+        rebuild();
+        return true;
+    }
+    void updateCatalog(const QVariantList &pins,const QVariantList &all){
+        pinStore.load(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                      +"/orbita/panel-pins.json",all,pins);
+        pinned=pinStore.apps(); programs=all;
+        rebuild();
+    }
+    void init(const QVariantList &pins,const QVariantList &all){
+        updateCatalog(pins,all);
         refresh.setSingleShot(true);
         refresh.setInterval(25);
         connect(&refresh,&QTimer::timeout,this,&Tasks::rebuild);
@@ -375,7 +394,6 @@ public:
         dismiss.setSingleShot(true);
         dismiss.setInterval(380);
         connect(&dismiss,&QTimer::timeout,this,&Tasks::hide);
-        rebuild();
         if(!QCoreApplication::arguments().contains("--check-ui")) watchLayout();
         display=wl_display_connect(nullptr);
         if(!display) return;
@@ -449,7 +467,7 @@ public:
     Q_INVOKABLE void leave(){if(!current.isEmpty() && current!="@tabs") dismiss.start();}
     Q_INVOKABLE void hide(){
         locate(0);
-        tabTimeout.stop(); tabRows.clear();
+        tabTimeout.stop(); tabs.clear();
         dismiss.stop(); current.clear(); ++generation;
         for(auto p:captures.values()) p->kill();
         emit dismissed();

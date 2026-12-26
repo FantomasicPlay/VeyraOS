@@ -223,7 +223,14 @@ def glass_preview():
                 sys.exit(f"Hyprland завершился с ошибкой. Журнал: {log}")
 
 
+def doctor(as_json=False):
+    import runpy
+    return runpy.run_path(str(ROOT / "diagnostics.py"))["doctor"](as_json, BIN)
+
+
 def main():
+    if sys.argv[1:] in (["doctor"], ["doctor", "--json"]):
+        sys.exit(doctor("--json" in sys.argv))
     if sys.argv[1:2] == ["rdp"]:
         if len(sys.argv) != 3 or sys.argv[2] not in ("enable", "disable", "status", "restart"):
             sys.exit("veyra rdp enable | disable | status | restart")
@@ -285,7 +292,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | rdp enable/disable/status/restart | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra doctor [--json] | update | rdp enable/disable/status/restart | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl

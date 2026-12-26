@@ -1,10 +1,21 @@
+import "Labels.js" as Labels
 import QtQuick
 import QtQuick.Controls
 
 Item {
     id: root
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     property string selected: ""
     property bool listing: false
+    readonly property bool pinned: app.pinIndex >= 0
+    readonly property bool movable: pinned && tasks.pinKeys.length > 1
+    property string pinError: ""
+    function editPin(operation) {
+        const key = app.key
+        if (!key) return
+        if (tasks.editPin(key, operation)) tasks.hide()
+        else pinError = root.labels.saveError
+    }
     readonly property var app: tasks.groups.find(a => a.group === selected) || ({rows:[]})
     readonly property bool cycling: selected === "@tabs"
     property var tabRows: []
@@ -17,6 +28,7 @@ Item {
     Connections {
         target: tasks
         function onOpenGroup(group, context, x) {
+            root.pinError = ""
             root.listing = context
             root.selected = group
             cards.positionViewAtBeginning()
@@ -89,7 +101,8 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent; anchors.margins: 4; radius: 7
-                color: point.hovered ? "#32ffffff" : "#55081020"
+                color: root.cycling ? (root.cursor===card.index ? "#262f5684" : "#55081020") :
+                       point.hovered ? "#32ffffff" : "#55081020"
                 border.width: root.cycling && root.cursor===card.index ? 3 : 1
                 border.color: root.cycling ? (root.cursor===card.index ? "#a3d8ff" : "#22ffffff") : card.win.active ? "#a6ffffff" : "#22ffffff"
                 HoverHandler {
@@ -165,7 +178,7 @@ Item {
         visible: root.listing
         x: 10; y: 10; width: parent.width-20
         ListView {
-            id: list; width: parent.width; height: root.height-108
+            id: list; width: parent.width; height: Math.max(0,root.height-(root.movable ? 198 : 160))
             model: root.listing ? root.rows.length : 0
             clip: true; boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
@@ -178,9 +191,17 @@ Item {
                 onChosen: root.activate(win.id)
             }
         }
-        Rectangle { width: parent.width; height: 1; color: "#38ffffff" }
+        Rectangle {
+            width: parent.width; height: 1; color: "#38ffffff"
+            Text {
+                visible: !!root.pinError
+                text: root.pinError; color: "#ffbfba"; font.pixelSize: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.movable ? 154 : 116
+            }
+        }
         ActionRow {
-            label: "Новое окно"; symbol: "+"; enabled: !!root.app.key
+            label: root.labels.newWindow; symbol: "+"; enabled: !!root.app.key
             onChosen: {
                 let key=root.app.key
                 tasks.hide()
@@ -189,7 +210,26 @@ Item {
             }
         }
         ActionRow {
-            label: "Закрыть все окна"; symbol: "×"; enabled: root.rows.length>0
+            label: root.pinned ? root.labels.unpin : root.labels.pin
+            symbol: root.pinned ? "−" : "+"
+            enabled: !!root.app.key
+            onChosen: root.editPin(root.pinned ? "unpin" : "pin")
+        }
+        Row {
+            visible: root.movable; width: parent.width
+            ActionRow {
+                width: parent.width/2; label: root.labels.left; symbol: "‹"
+                enabled: root.app.pinIndex > 0
+                onChosen: root.editPin("left")
+            }
+            ActionRow {
+                width: parent.width/2; label: root.labels.right; symbol: "›"
+                enabled: root.app.pinIndex < tasks.pinKeys.length-1
+                onChosen: root.editPin("right")
+            }
+        }
+        ActionRow {
+            label: root.labels.closeAll; symbol: "×"; enabled: root.rows.length>0
             onChosen: {
                 let ids=root.rows.map(w => w.id)
                 tasks.hide()

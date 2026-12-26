@@ -17,7 +17,7 @@ cp -a /usr/share/archiso/configs/releng "$tmp/profile"
 live=$tmp/profile/airootfs
 src=$live/opt/veyra
 install -d "$live/root" "$src/boot" "$src/preview" "$live/usr/local/bin" "$root/out"
-install -m644 ./*.qml ./main.cpp ./*.hpp ./CMakeLists.txt ./Earth-Starlink.png ./session.py ./veyra.py ./veyra-theme.py ./README.md "$src/"
+install -m644 ./*.qml ./Labels.js ./main.cpp ./*.hpp ./CMakeLists.txt ./Earth-Starlink.png ./devices.py ./diagnostics.py ./session.py ./veyra.py ./veyra-theme.py ./README.md "$src/"
 install -m644 preview/hyprland.lua preview/genie.py "$src/preview/"
 install -m644 boot/veyra.* boot/install.sh "$src/boot/"
 install -m755 iso/install.sh "$live/usr/local/bin/veyra-install"
