@@ -101,7 +101,8 @@ Item {
             }
             Rectangle {
                 anchors.fill: parent; anchors.margins: 4; radius: 7
-                color: point.hovered ? "#32ffffff" : "#55081020"
+                color: root.cycling ? (root.cursor===card.index ? "#262f5684" : "#55081020") :
+                       point.hovered ? "#32ffffff" : "#55081020"
                 border.width: root.cycling && root.cursor===card.index ? 3 : 1
                 border.color: root.cycling ? (root.cursor===card.index ? "#a3d8ff" : "#22ffffff") : card.win.active ? "#a6ffffff" : "#22ffffff"
                 HoverHandler {

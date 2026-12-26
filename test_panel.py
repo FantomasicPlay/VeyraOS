@@ -55,6 +55,14 @@ QtObject {
     function editPin(id,op) { operation=id+" "+op; return saving }
     function hide() { dismissed() }
     function keep() {}
+    function act(id,op) { operation=id+" "+op }
+    function preview(id) {}
+    function unlocate(id) {}
+    function showTabs(count) {
+        openGroup("@tabs",false,count)
+        tabSelection(count===3 ? [{id:1,title:"Mail"},{id:2,title:"Terminal"},{id:3,title:"Files"}]
+                               : [{id:1,title:"Mail"},{id:3,title:"Files"}],1)
+    }
     function leave() {}
 }
 """, QUrl())
@@ -135,6 +143,15 @@ class StubIcons(QQuickImageProvider):
         return image
 
 window.engine().addImageProvider("theme",StubIcons())
+for count in (3,2):
+    window.resize(240*count+20,204)
+    fake.showTabs(count)
+    QTest.qWait(170)
+    assert root.property("cursor")==1
+    assert len(root.property("tabRows").toVariant())==count
+    snap("tabs-"+str(count))
+click(355,100)
+assert fake.property("operation")=="3 activate"
 for name in ("backend","systemInfo"):
     ctx.setContextProperty(name,fake)
 root=load("Panel",1024,60)
