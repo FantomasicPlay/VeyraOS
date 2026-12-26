@@ -223,7 +223,67 @@ def glass_preview():
                 sys.exit(f"Hyprland завершился с ошибкой. Журнал: {log}")
 
 
+def doctor(as_json=False):
+    """Probe the current session without changing device settings or printing private output."""
+    import json
+    results = []
+
+    def record(name, state, hint="", required=False):
+        results.append(dict(name=name, state=state, hint=hint, required=required))
+
+    def probe(name, args, hint, *, required=False, accept=None):
+        if not shutil.which(args[0]):
+            record(name, "missing", hint, required)
+            return
+        try:
+            proc = sp.run(args, timeout=4, stdin=sp.DEVNULL, stdout=sp.PIPE,
+                          stderr=sp.DEVNULL, env=dict(os.environ, LC_ALL="C"))
+        except sp.TimeoutExpired:
+            record(name, "timeout", hint, required)
+            return
+        except OSError:
+            record(name, "unavailable", hint, required)
+            return
+        ok = proc.returncode == 0 and (accept is None or accept(proc.stdout.strip()))
+        record(name, "ok" if ok else "unavailable", "" if ok else hint, required)
+
+    wayland = bool(os.getenv("WAYLAND_DISPLAY"))
+    record("Wayland", "ok" if wayland else "unavailable",
+           "" if wayland else "Запусти проверку в терминале графического сеанса", True)
+    if wayland:
+        probe("Qt / QML", [str(BIN), "--check-ui"], "Проверь сборку и доступ к Wayland", required=True)
+    probe("login1", ["busctl", "--system", "call", "org.freedesktop.login1",
+          "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "CanPowerOff"],
+          "Проверь systemd-logind и права сеанса", required=True,
+          accept=lambda out: out in (b's "yes"', b's "challenge"'))
+    probe("Динамики", ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], "Проверь WirePlumber и выход звука")
+    probe("Микрофон", ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"], "Проверь вход звука")
+    probe("Устройства звука", ["pactl", "info"], "Проверь libpulse и звуковой сервер")
+    probe("Яркость", ["brightnessctl", "-c", "backlight", "get"], "Проверь подсветку встроенного экрана")
+    probe("Wi-Fi", ["nmcli", "radio", "wifi"], "Проверь NetworkManager",
+          accept=lambda out: out in (b"enabled", b"disabled"))
+    probe("Bluetooth", ["bluetoothctl", "show"], "Проверь BlueZ и адаптер",
+          accept=lambda out: b"Powered:" in out)
+    probe("Профиль питания", ["powerprofilesctl", "get"], "Проверь power-profiles-daemon")
+    probe("Уведомления", ["busctl", "--user", "call", "org.freedesktop.DBus",
+          "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", "org.freedesktop.Notifications"],
+          "Проверь службу уведомлений в текущем сеансе", accept=lambda out: out == b"b true")
+    if not shutil.which("makoctl"):
+        record("makoctl", "missing", "Для истории уведомлений нужен mako")
+    if as_json:
+        print(json.dumps(results, ensure_ascii=False))
+    else:
+        labels = {"ok": "OK", "missing": "Нет программы", "timeout": "Нет ответа",
+                  "unavailable": "Недоступно"}
+        for row in results:
+            note = " — " + row["hint"] if row["hint"] else ""
+            print(f'[{labels[row["state"]]}] {row["name"]}{note}')
+    return int(any(row["required"] and row["state"] != "ok" for row in results))
+
+
 def main():
+    if sys.argv[1:] in (["doctor"], ["doctor", "--json"]):
+        sys.exit(doctor("--json" in sys.argv))
     if sys.argv[1:2] == ["rdp"]:
         if len(sys.argv) != 3 or sys.argv[2] not in ("enable", "disable", "status", "restart"):
             sys.exit("veyra rdp enable | disable | status | restart")
@@ -285,7 +345,7 @@ def main():
         run("sudo","bash",str(ROOT/script),*sys.argv[2:])
         return
     if sys.argv[1:] != ["update"]:
-        sys.exit("Использование: veyra update | rdp enable/disable/status/restart | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
+        sys.exit("Использование: veyra doctor [--json] | update | rdp enable/disable/status/restart | boot [--check | --preview | --quiet | --undo] | signin [--check | --update | --undo] | login-preview | splash [--undo] | iso | login [--undo] | glass | rollback | genie | glass-preview")
     if os.geteuid() == 0 or not os.getenv("WAYLAND_DISPLAY"):
         sys.exit("Запусти в терминале Veyra без sudo.")
     import fcntl
