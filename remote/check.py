@@ -18,7 +18,7 @@ FILES = ("CMakeLists.txt Labels.js main.cpp NotificationFeed.hpp PanelPins.hpp "
          "devices.py veyra.py test_notifications.cpp test_pins.cpp test_tabs.cpp").split()
 
 
-def check(files):
+def check(files, diagnostics=True):
     import os
     from pathlib import Path
     import subprocess
@@ -51,7 +51,8 @@ def check(files):
              "-DCMAKE_BUILD_TYPE=Release", "-DORBITA_TESTS=ON"],
             ["cmake", "--build", "build", "-j2"],
             ["ctest", "--test-dir", "build", "--output-on-failure"],
-            [sys.executable, "-I", "-B", "veyra.py", "doctor"],
+            [sys.executable, "-I", "-B", "veyra.py", "doctor"] if diagnostics
+            else ["./build/veyra", "--check-ui"],
         ]
         for cmd in commands:
             try:
@@ -71,6 +72,12 @@ def snapshot():
         return sha, {name: source.read(name) for name in FILES}
 
 
+def payload(files, diagnostics=True):
+    script = ("import sys\n" + inspect.getsource(check)
+              + f"\ncheck({files!r}, diagnostics={diagnostics!r})\n")
+    return script.encode("utf-8")
+
+
 def run(host):
     sha, files = snapshot()
     print("Testing committed revision", sha, flush=True)
@@ -79,10 +86,9 @@ def run(host):
         return 0
     if host.startswith("-") or any(c.isspace() for c in host):
         raise SystemExit("Expected an SSH alias or user@host.")
-    script = "import sys\n" + inspect.getsource(check) + "\ncheck(" + repr(files) + ")\n"
     command = ["ssh", "-T", "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes",
                "-o", "StrictHostKeyChecking=yes", host, "python3 -I -X utf8 -"]
-    result = subprocess.run(command, input=script.encode("utf-8"))
+    result = subprocess.run(command, input=payload(files))
     if result.returncode == 255:
         print("SSH connection failed. Check your existing SSH connection and host key.", file=sys.stderr)
     return result.returncode

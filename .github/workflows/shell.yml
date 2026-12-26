@@ -28,5 +28,8 @@ jobs:
           "$RUNNER_TEMP/qt-tests/bin/pip" install PySide6-Essentials==6.10.2
           "$RUNNER_TEMP/qt-tests/bin/python" -B test_quick.py
           "$RUNNER_TEMP/qt-tests/bin/python" -B test_panel.py
-      - name: Build and load QML in headless Labwc
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src archlinux:base-devel bash iso/ci.sh --ui-only
+      - name: Build the laptop payload and load QML in headless Labwc
+        run: |
+          python3 -B -c 'from remote.check import snapshot, payload; import sys; sys.stdout.buffer.write(payload(snapshot()[1], diagnostics=False))' > "$RUNNER_TEMP/session.py"
+          chmod 644 "$RUNNER_TEMP/session.py"
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/session.py:/tmp/orbita-session.py:ro" -w /src archlinux:base-devel bash iso/ci.sh --session-check
