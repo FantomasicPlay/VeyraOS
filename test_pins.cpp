@@ -1,9 +1,19 @@
 #include "PanelPins.hpp"
 #include <cassert>
+#include "PanelPreferences.hpp"
 
 int main(){
     QTemporaryDir tmp;
     assert(tmp.isValid());
+    const auto prefsPath=tmp.filePath("orbita/panel.json");
+    PanelPreferences prefs(prefsPath);
+    assert(!prefs.values()["seconds"].toBool());
+    assert(!prefs.toggle("unsupported"));
+    assert(prefs.toggle("seconds"));
+    PanelPreferences restored(prefsPath);
+    assert(restored.values()["seconds"].toBool());
+    assert(restored.reset());
+    assert(!PanelPreferences(prefsPath).values()["seconds"].toBool());
     const auto path=tmp.filePath("orbita/panel-pins.json");
     QVariantMap terminal{{"key","foot.desktop"}};
     QVariantMap client{{"key","footclient.desktop"}};

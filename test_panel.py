@@ -7,7 +7,8 @@ os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
 from PySide6.QtCore import QPoint, Qt, QUrl
 from PySide6.QtGui import QGuiApplication, QFontDatabase, QFont, QColor
 from PySide6.QtQml import QQmlComponent
-from PySide6.QtQuick import QQuickView
+from PySide6.QtQuick import QQuickView, QQuickImageProvider
+from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 
 app=QGuiApplication([])
@@ -31,6 +32,22 @@ QtObject {
     property var pinKeys: ["a","b","c"]
     property var groups: [{group:"b", key:"b", name:"Terminal", pinIndex:1,
                             rows:[{id:2, title:"Terminal", active:true}]}]
+    property var values: ({clock24:false,seconds:true,battery:true,layout:true})
+    property string layoutCode: "EN"
+    property int radio: 1
+    property int strength: 90
+    property int volume: 95
+    property bool muted: false
+    property int charge: 100
+    property string powerState: "Full"
+    function panelSettings() { operation="panel" }
+    function calendar() { operation="calendar" }
+    function showGroup(key, context, x) { operation=key+(context ? " context" : " preview") }
+    function clickDock(id,x,y) { operation="toggle "+id }
+    function addWindow() {
+        groups=[{group:"b", key:"b", name:"Terminal", pinIndex:1,
+                 rows:[{id:2,title:"One",active:true},{id:3,title:"Two"}]}]
+    }
     property string operation: ""
     function isPinned(id) { return pinKeys.indexOf(id)>=0 }
     property bool saving: true
@@ -104,5 +121,39 @@ QTest.qWait(60)
 click(70,144)
 assert root.property("pinError")
 snap("pin-error")
+class StubIcons(QQuickImageProvider):
+    def __init__(self):
+        super().__init__(QQuickImageProvider.Image)
+    def requestImage(self, name, size, requested):
+        image=QImage(32,32,QImage.Format_ARGB32)
+        image.fill(QColor("#7482ad"))
+        return image
+
+window.engine().addImageProvider("theme",StubIcons())
+for name in ("panelPrefs","backend","systemInfo"):
+    ctx.setContextProperty(name,fake)
+root=load("Panel",1024,60)
+assert root.property("clock").count(":")==2
+click(984,30,True)
+assert fake.property("operation")=="panel"
+click(984,30)
+assert fake.property("operation")=="calendar"
+click(566,30)
+assert fake.property("operation")=="toggle 2"
+fake.addWindow()
+click(566,30)
+assert fake.property("operation")=="b preview"
+click(566,30,True)
+assert fake.property("operation")=="b context"
+fake.setProperty("groups", [dict(group=str(i),key=str(i),name="App",rows=[]) for i in range(6)])
+for width in (1024,781,641,536,441,360,290):
+    window.resize(width,60)
+    QTest.qWait(50)
+    dock,tray=root.childItems()[:2]
+    assert dock.x()+dock.width()<=tray.x()-5, width
+    snap("bar-"+str(width))
+    fake.setProperty("operation","")
+    click(width-34,30,True)
+    assert fake.property("operation")=="panel"
 assert not errors, errors
 print("Launcher and panel context actions passed")

@@ -9,6 +9,7 @@
 #include "Tasks.hpp"
 #include "SystemStatus.hpp"
 #include "NotificationFeed.hpp"
+#include "PanelPreferences.hpp"
 
 class Icons : public QQuickImageProvider {
 public:
@@ -44,6 +45,7 @@ public:
     Tasks tasks;
     SystemStatus status;
     NotificationFeed notifications;
+    PanelPreferences panelPrefs;
     QQuickView menu, panel, popup, quick;
     QQuickWindow marker;
     QVariantList apps, pins;
@@ -137,6 +139,7 @@ public:
         if(ok) menu.hide();
         return message;
     }
+    Q_INVOKABLE void panelSettings(){ showQuickPage("panel"); }
     Q_INVOKABLE void calendar(){ showQuickPage("calendar"); }
     Q_INVOKABLE void toggleQuick(){ showQuickPage("main"); }
     Q_INVOKABLE void openMenuPower(){ showQuickPage("power", true); }
@@ -159,6 +162,7 @@ public:
         menu.hide();
         tasks.hide();
         content->setProperty("pending", QString());
+        content->setProperty("prefError",false);
         content->setProperty("fromMenu", fromMenu);
         if(page=="calendar") content->setProperty("month",QDateTime::currentDateTime());
         content->setProperty("page", page);
@@ -178,6 +182,7 @@ public:
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityExclusive);
         quick.rootContext()->setContextProperty("systemInfo",&status);
+        quick.rootContext()->setContextProperty("panelPrefs",&panelPrefs);
         quick.rootContext()->setContextProperty("feed",&notifications);
         connect(&quick,&QWindow::visibleChanged,this,[this](bool visible){
             if(!visible) notifications.clear();
@@ -280,6 +285,7 @@ public:
         v.rootContext()->setContextProperty("tasks",&tasks);
         v.rootContext()->setContextProperty("backend",this);
         v.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));
+        v.rootContext()->setContextProperty("panelPrefs",&panelPrefs);
         v.rootContext()->setContextProperty("programs",apps);
         v.setSource(QUrl(bar?"qrc:/Panel.qml":"qrc:/Menu.qml"));
         auto resize=[this,&v,layer,bar]{

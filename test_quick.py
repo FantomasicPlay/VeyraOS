@@ -25,6 +25,17 @@ mock = QQmlComponent(window.engine())
 mock.setData(b"""
 import QtQuick
 QtObject {
+    property var values: ({clock24:true,seconds:false,battery:true,layout:true})
+    function toggle(k) {
+        const updated=Object.assign({},values)
+        updated[k]=!values[k]
+        values=updated
+        return true
+    }
+    function reset() {
+        values={clock24:true,seconds:false,battery:true,layout:true}
+        return true
+    }
     property int radio: 1
     property int strength: 95
     property string ssid: "Home"
@@ -69,6 +80,7 @@ assert fake, mock.errors()
 ctx = window.rootContext()
 ctx.setContextProperty("systemInfo", fake)
 ctx.setContextProperty("feed", fake)
+ctx.setContextProperty("panelPrefs", fake)
 ctx.setContextProperty("tasks", {"layoutCode":"EN"})
 ctx.setContextProperty("compositorBlur", False)
 window.setSource(QUrl.fromLocalFile(str(Path(__file__).with_name("QuickSettings.qml").resolve())))
@@ -88,6 +100,16 @@ def page():
     return root.property("page")
 
 
+click(310,28)
+assert page()=="panel"
+click(120,146)
+assert fake.property("values").toVariant()["seconds"]
+if os.getenv("ORBITA_QT_SHOTS"):
+    assert window.grabWindow().save(str(Path(os.environ["ORBITA_QT_SHOTS"])/"review-prefs.png"))
+click(120,381)
+assert not fake.property("values").toVariant()["seconds"]
+click(30,29)
+assert page()=="main"
 for x, y, section in [(50, 378, "sink"), (194, 378, "bluetooth"),
                       (200, 320, "profiles"), (340, 90, "saved")]:
     click(x, y)

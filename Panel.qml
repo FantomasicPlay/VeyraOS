@@ -1,13 +1,18 @@
 import QtQuick
 Glass {
     id: bar
-    property string clock
+    property date now: new Date()
+    readonly property string clock: Qt.formatTime(now,(panelPrefs.values.clock24 ? "HH:mm" : "h:mm")
+        +(panelPrefs.values.seconds ? ":ss" : "")+(panelPrefs.values.clock24 ? "" : " AP"))
     Timer {
         interval: 1000; repeat: true; running: true; triggeredOnStart: true
-        onTriggered: { bar.clock=Qt.formatTime(new Date(),"HH:mm") }
+        onTriggered: { bar.now=new Date() }
     }
     Row {
-        anchors.centerIn: parent; spacing: 5
+        id: dock
+        readonly property bool compact: tray.x < 180
+        x: Math.max(4,Math.min(Math.round((bar.width-width)/2),tray.x-width-6))
+        anchors.verticalCenter: parent.verticalCenter; spacing: 5
         Tile {
             label: "Orbita OS"; onClicked: backend.toggle()
             Canvas {
@@ -24,6 +29,7 @@ Glass {
             }
         }
         Tile {
+            visible: !dock.compact
             label: "Поиск"; onClicked: backend.toggle()
             Rectangle {
                 anchors.centerIn: parent; width: 17; height: 17; radius: 9
@@ -31,10 +37,11 @@ Glass {
                 Rectangle { x: 13; y: 17; width: 9; height: 2; rotation: 45; color: "white" }
             }
         }
-        Rectangle { width: 1; height: 30; y: 8; color: "#45ffffff" }
+        Rectangle { visible: !dock.compact; width: 1; height: 30; y: 8; color: "#45ffffff" }
         ListView {
             id: strip
-            width: Math.min(count * 51, Math.max(51, bar.width - 2*tray.width - 185))
+            width: Math.min(count * 51, Math.max(0,
+                Math.floor((tray.x-(dock.compact ? 61 : 118))/51)*51))
             height: 46
             orientation: ListView.Horizontal
             clip: true
@@ -114,7 +121,7 @@ Glass {
             anchors.centerIn: parent; spacing: 12
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: tasks.layoutCode; visible: bar.width>640
+                text: tasks.layoutCode; visible: panelPrefs.values.layout && bar.width>640
                 color: "#deebff"; font.pixelSize: 13; font.weight: Font.DemiBold
             }
             StatusIcon {
@@ -135,7 +142,7 @@ Glass {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: systemInfo.charge+"%"; color: "white"; font.pixelSize: 14
-                    visible: bar.width>780
+                    visible: panelPrefs.values.battery && bar.width>780
                 }
             }
             Rectangle {
@@ -150,9 +157,10 @@ Glass {
         MouseArea {
             id: hit; anchors.fill: parent; hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             onClicked: event => {
-                if(event.button===Qt.MiddleButton) systemInfo.mute()
+                if(event.button===Qt.RightButton) backend.panelSettings()
+                else if(event.button===Qt.MiddleButton) systemInfo.mute()
                 else if(event.x >= clockText.mapToItem(hit,0,0).x-8) backend.calendar()
                 else backend.toggleQuick()
             }

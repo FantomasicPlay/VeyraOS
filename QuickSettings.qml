@@ -5,10 +5,12 @@ Item {
     id: root
     property string page: "main"
     onPageChanged: {
+        prefError=false
         if (page === "alerts") feed.open(false)
         else feed.clear()
     }
     property bool fromMenu: false
+    property bool prefError: false
     property string pending: ""
     property string actionTitle: ""
     property date month: new Date()
@@ -27,7 +29,8 @@ Item {
     Shortcut {
         sequence: "Escape"
         onActivated: {
-            if (root.page === "alerts") root.page = "calendar"
+            if (root.page === "panel") root.page="main"
+            else if (root.page === "alerts") root.page = "calendar"
             else if (root.page === "devices") devices.goBack()
             else if (root.page === "power") backend.backFromPower()
             else backend.closeQuick()
@@ -69,8 +72,8 @@ Item {
         anchors { bottom: parent.bottom; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
-            x: devices.visible || alerts.visible ? 60 : 20; y: 17; width: parent.width-x-52
-            text: alerts.visible ? "Уведомления" : devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
+            x: devices.visible || alerts.visible || prefs.visible ? 60 : 20; y: 17; width: parent.width-x-52
+            text: prefs.visible ? "Панель задач" : alerts.visible ? "Уведомления" : devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -80,11 +83,67 @@ Item {
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
         }
         ControlButton {
-            visible: devices.visible || alerts.visible
+            visible: devices.visible || alerts.visible || prefs.visible
             x: 16; y: 12; width: 32; height: 32
             hint: "Назад"
-            onInvoked: if (alerts.visible) root.page="calendar"; else devices.goBack()
+            onInvoked: if (prefs.visible) root.page="main"; else if (alerts.visible) root.page="calendar"; else devices.goBack()
             Caption { anchors.centerIn: parent; text: "‹"; font.pixelSize: 22 }
+        }
+        ControlButton {
+            visible: root.page==="main"
+            anchors.right: parent.right; anchors.rightMargin: 56
+            y: 12; width: 32; height: 32
+            hint: "Панель задач"
+            onInvoked: root.page="panel"
+            Rectangle {
+                anchors.centerIn: parent; width: 18; height: 14; radius: 3
+                color: "transparent"; border.color: "#eff5ff"
+                Rectangle { x: 3; y: 9; width: 12; height: 2; color: "#eff5ff" }
+            }
+        }
+        Column {
+            id: prefs
+            visible: root.page==="panel"
+            x: 16; y: 62; width: card.width-32; spacing: 9
+            Repeater {
+                model: [
+                    { key: "clock24", label: "24-часовой формат" },
+                    { key: "seconds", label: "Секунды на часах" },
+                    { key: "battery", label: "Заряд в процентах" },
+                    { key: "layout", label: "Индикатор раскладки" }
+                ]
+                delegate: ControlButton {
+                    id: option
+                    required property var modelData
+                    width: prefs.width; height: 52
+                    selected: !!panelPrefs.values[modelData.key]
+                    onInvoked: root.prefError=!panelPrefs.toggle(modelData.key)
+                    Caption {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 14; width: parent.width-83; text: option.modelData.label
+                    }
+                    Rectangle {
+                        x: parent.width-56; anchors.verticalCenter: parent.verticalCenter
+                        width: 40; height: 22; radius: 11
+                        color: option.selected ? "#bda4ff" : "#596378"
+                        Rectangle {
+                            x: option.selected ? 21 : 3; y: 3; radius: 8
+                            width: 16; height: 16; color: option.selected ? "#261c40" : "#f1f5ff"
+                        }
+                    }
+                }
+            }
+            Caption {
+                width: parent.width; height: 48; wrapMode: Text.WordWrap
+                font.pixelSize: 13; color: root.prefError ? "#ffbfba" : "#b9c9e6"
+                text: root.prefError ? "Не удалось сохранить настройки панели" :
+                    "На узком экране часть индикаторов скрывается автоматически."
+            }
+            ControlButton {
+                width: parent.width; height: 42
+                onInvoked: root.prefError=!panelPrefs.reset()
+                Caption { anchors.centerIn: parent; text: "Вернуть стандартные настройки" }
+            }
         }
         DevicePage {
             id: devices
