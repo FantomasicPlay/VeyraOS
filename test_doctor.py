@@ -4,6 +4,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
+import diagnostics
 import veyra
 
 
@@ -33,6 +34,17 @@ class DoctorTests(unittest.TestCase):
         code, rows, calls = self.probe("", OSError("private"))
         self.assertEqual(code, 1)
         self.assertFalse(any("--check-ui" in call for call in calls))
+
+    def test_in_process_ui_does_not_launch_itself(self):
+        output = io.StringIO()
+        with patch.dict(veyra.os.environ, {"WAYLAND_DISPLAY":"wayland-test"}), \
+             patch("shutil.which", return_value="/tool"), \
+             patch("subprocess.run", side_effect=OSError("private")) as run, redirect_stdout(output):
+            self.assertEqual(diagnostics.doctor(True), 1)
+        rows = json.loads(output.getvalue())
+        self.assertEqual([row["name"] for row in rows[:2]], ["Wayland", "login1"])
+        self.assertFalse(any("--check-ui" in call.args[0] for call in run.call_args_list))
+        self.assertNotIn("private", output.getvalue())
 
     def test_missing_tools(self):
         with patch("veyra.shutil.which", return_value=None), redirect_stdout(io.StringIO()):

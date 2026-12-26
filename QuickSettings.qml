@@ -31,7 +31,7 @@ Item {
     Shortcut {
         sequence: "Escape"
         onActivated: {
-            if (root.page === "panel") root.page="main"
+            if (root.page === "panel" || root.page === "about") root.page="main"
             else if (root.page === "alerts") root.page = "calendar"
             else if (root.page === "devices") devices.goBack()
             else if (root.page === "power") backend.backFromPower()
@@ -74,8 +74,8 @@ Item {
         anchors { bottom: parent.bottom; bottomMargin: 80 }
         MouseArea { anchors.fill: parent }
         Caption {
-            x: devices.visible || alerts.visible || prefs.visible ? 60 : 20; y: 17; width: parent.width-x-52
-            text: prefs.visible ? root.labels.panel : alerts.visible ? root.labels.notifications : devices.visible ? devices.title : root.page==="calendar" ? root.labels.calendar : root.page==="power" ? root.labels.power : root.labels.quick
+            x: devices.visible || alerts.visible || prefs.visible || about.visible ? 60 : 20; y: 17; width: parent.width-x-52
+            text: about.visible ? root.labels.about : prefs.visible ? root.labels.panel : alerts.visible ? root.labels.notifications : devices.visible ? devices.title : root.page==="calendar" ? root.labels.calendar : root.page==="power" ? root.labels.power : root.labels.quick
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -85,10 +85,10 @@ Item {
             Caption { anchors.centerIn: parent; text: "×"; font.pixelSize: 22 }
         }
         ControlButton {
-            visible: devices.visible || alerts.visible || prefs.visible
+            visible: devices.visible || alerts.visible || prefs.visible || about.visible
             x: 16; y: 12; width: 32; height: 32
             hint: root.labels.back
-            onInvoked: if (prefs.visible) root.page="main"; else if (alerts.visible) root.page="calendar"; else devices.goBack()
+            onInvoked: if (prefs.visible || about.visible) root.page="main"; else if (alerts.visible) root.page="calendar"; else devices.goBack()
             Caption { anchors.centerIn: parent; text: "‹"; font.pixelSize: 22 }
         }
         ControlButton {
@@ -165,6 +165,67 @@ Item {
                 width: parent.width; height: 42
                 onInvoked: root.prefError=!panelPrefs.reset()
                 Caption { anchors.centerIn: parent; text: root.labels.reset }
+            }
+        }
+        Item {
+            id: about
+            visible: root.page==="about"
+            x: 16; y: 58; width: card.width-32; height: 352
+            readonly property int passed: systemInfo.checks.filter(row=>row.state==="ok").length
+            Caption { text: "Orbita OS"; font.pixelSize: 21; font.weight: Font.DemiBold }
+            Caption {
+                anchors.right: parent.right; y: 7; color: "#bca9f9"
+                visible: systemInfo.checks.length>0
+                text: root.labels.checkResult+"  "+about.passed+" / "+systemInfo.checks.length
+            }
+            Caption {
+                y: 34; width: parent.width; text: systemInfo.platformInfo
+                font.pixelSize: 12; color: "#c5d6ef"
+            }
+            ListView {
+                id: checksList
+                y: 64; width: parent.width; height: 231; clip: true; spacing: 5
+                model: systemInfo.checks
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Rectangle {
+                    id: result
+                    required property var modelData
+                    readonly property bool ok: modelData.state==="ok"
+                    width: checksList.width-8; height: 38+(hintLine.text ? hintLine.implicitHeight+8 : 0)
+                    radius: 8; color: "#12ffffff"
+                    Caption {
+                        x: 11; y: 10; width: verdict.x-16
+                        text: Labels.message(root.labels,result.modelData.name)
+                    }
+                    Caption {
+                        id: verdict
+                        anchors.right: parent.right; anchors.rightMargin: 10; y: 11
+                        font.pixelSize: 12; color: result.ok ? "#87e8cc" : "#ffd298"
+                        text: result.ok ? "OK" : result.modelData.state==="missing" ? root.labels.checkMissing :
+                            result.modelData.state==="timeout" ? root.labels.checkTimeout : root.labels.checkOff
+                    }
+                    Caption {
+                        id: hintLine
+                        x: 11; y: 34; width: parent.width-22; wrapMode: Text.Wrap
+                        font.pixelSize: 12; color: "#c5d6ef"
+                        text: Labels.message(root.labels,result.modelData.hint)
+                    }
+                }
+            }
+            Caption {
+                visible: !checksList.count
+                anchors.centerIn: parent; width: parent.width-24
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                color: systemInfo.checkError ? "#ffbfba" : "#c5d6ef"
+                text: systemInfo.checking ? root.labels.runningChecks :
+                      systemInfo.checkError ? root.labels.failedChecks : root.labels.checkHint
+            }
+            ControlButton {
+                width: parent.width; y: 309; height: 43
+                enabled: !systemInfo.checking
+                onInvoked: { checksList.positionViewAtBeginning(); systemInfo.diagnose() }
+                Caption { anchors.centerIn: parent; text: root.labels.runChecks }
             }
         }
         DevicePage {
@@ -495,8 +556,18 @@ Item {
                 onInvoked: feed.open(feed.history)
             }
         }
+        ControlButton {
+            id: aboutLink
+            visible: root.page==="main" && !systemInfo.notice
+            width: 110; height: 30; y: 416; x: parent.width-width-16
+            onInvoked: root.page="about"
+            Caption { anchors.centerIn: parent; text: root.labels.about+"  ›"; font.pixelSize: 13 }
+        }
         Caption {
-            x: 18; y: 422; width: parent.width-36; font.pixelSize: 12
+            x: 18; y: 414; height: 34; width: aboutLink.visible ? aboutLink.x-24 : parent.width-36
+            verticalAlignment: Text.AlignVCenter
+            maximumLineCount: 2; wrapMode: Text.Wrap
+            font.pixelSize: 12
             color: systemInfo.notice ? "#ffb9b1" : "#a9bcdb"
             text: Labels.message(root.labels,systemInfo.notice) || (systemInfo.powerTest && root.page==="power" ? root.labels.testMode : "Orbita OS")
         }

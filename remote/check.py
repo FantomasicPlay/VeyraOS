@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ("CMakeLists.txt Labels.js main.cpp NotificationFeed.hpp PanelPins.hpp "
          "PanelPreferences.hpp SystemStatus.hpp Tasks.hpp TabCycle.hpp DevicePage.qml Glass.qml "
          "Menu.qml Panel.qml QuickSettings.qml StatusIcon.qml Switcher.qml Tile.qml "
-         "devices.py veyra.py test_notifications.cpp test_pins.cpp test_tabs.cpp").split()
+         "devices.py diagnostics.py veyra.py test_notifications.cpp test_pins.cpp test_tabs.cpp").split()
 
 
 def check(files, diagnostics=True):

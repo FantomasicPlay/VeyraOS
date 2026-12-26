@@ -36,6 +36,14 @@ QtObject {
         values={clock24:true,seconds:false,battery:true,layout:true}
         return true
     }
+    property var checks: []
+    property string platformInfo: "Linux 6.12.1  /  x86_64  /  Qt 6.10"
+    property bool checking: false
+    property bool checkError: false
+    function diagnose() {
+        checks=["Wayland","login1","Bluetooth","Wi-Fi","makoctl","PipeWire","WirePlumber"].map(
+            n=>({name:n, state:n==="Bluetooth" ? "missing" : "ok",hint:n==="Bluetooth" ? "Check BlueZ" : ""}))
+    }
     property int radio: 1
     property int strength: 95
     property string ssid: "Home"
@@ -132,6 +140,28 @@ assert labels()==english
 click(30,29)
 assert page()=="main"
 screenshot("main")
+window.resize(320,560)
+fake.setProperty("notice",russian["needNetworkTools"])
+screenshot("notice")
+fake.setProperty("notice","")
+window.resize(440,560)
+QTest.qWait(70)
+click(310,430)
+assert page()=="about"
+screenshot("about")
+click(180,390)
+assert len(fake.property("checks").toVariant())==7
+screenshot("checks")
+fake.setProperty("checking", True)
+fake.setProperty("checks", [])
+click(180,390)
+assert fake.property("checks")==[]
+fake.setProperty("checking", False)
+fake.setProperty("checkError", True)
+screenshot("failed-checks")
+fake.setProperty("checkError", False)
+QTest.keyClick(window, Qt.Key_Escape)
+assert page()=="main"
 for x, y, section in [(50, 378, "sink"), (194, 378, "bluetooth"),
                       (200, 320, "profiles"), (340, 90, "saved")]:
     click(x, y)

@@ -19,7 +19,7 @@ class RemoteTests(unittest.TestCase):
         for name in data:
             self.assertEqual(name, Path(name).name)
             self.assertNotIn(".git", name)
-        self.assertTrue(all(name in data for name in ("Labels.js", "Menu.qml", "devices.py")))
+        self.assertTrue(all(name in data for name in ("Labels.js", "Menu.qml", "devices.py", "diagnostics.py")))
 
     def test_ssh(self):
         data = {"test.qml": "Пример".encode()}

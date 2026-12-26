@@ -24,6 +24,12 @@ class SystemStatus final : public QObject {
     Q_PROPERTY(QVariantList deviceRows READ deviceRows NOTIFY devicesChanged)
     Q_PROPERTY(bool deviceBusy READ deviceBusy NOTIFY devicesChanged)
     Q_PROPERTY(QString deviceError READ deviceError NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList checks READ checks NOTIFY checksChanged)
+    Q_PROPERTY(bool checking READ checking NOTIFY checksChanged)
+    Q_PROPERTY(bool checkError READ checkError NOTIFY checksChanged)
+    Q_PROPERTY(QString platformInfo READ platformInfo CONSTANT)
+    QVariantList results;
+    bool testing=false, failedCheck=false;
     QString requestedPage, error;
     QVariantList rows;
     bool fetching=false;
@@ -174,6 +180,30 @@ class SystemStatus final : public QObject {
         emit changed();
     }
 public:
+    QString platformInfo() const {
+        return QStringLiteral("Linux %1  ·  %2  ·  Qt %3").arg(
+            QSysInfo::kernelVersion(),QSysInfo::currentCpuArchitecture(),QString::fromLatin1(qVersion()));
+    }
+    QVariantList checks() const { return results; }
+    bool checking() const { return testing; }
+    bool checkError() const { return failedCheck; }
+    Q_INVOKABLE void diagnose(){
+        if(testing) return;
+        QFile script(":/diagnostics.py");
+        results.clear();
+        failedCheck=!script.open(QIODevice::ReadOnly);
+        testing=!failedCheck;
+        emit checksChanged();
+        if(!testing) return;
+        command("diagnostics","python3",{"-I","-X","utf8","-c",QString::fromUtf8(script.readAll())},
+            [this](bool ok,QString out){
+                const auto data=QJsonDocument::fromJson(out.toUtf8());
+                if(ok && data.isArray()) results=data.array().toVariantList();
+                failedCheck=results.isEmpty();
+                testing=false;
+                emit checksChanged();
+            },45000);
+    }
     QVariantList deviceRows() const { return rows; }
     bool deviceBusy() const { return fetching; }
     QString deviceError() const { return error; }
@@ -362,6 +392,7 @@ public:
         return false;
     }
 signals:
+    void checksChanged();
     void devicesChanged();
     void powerDone();
     void changed();
