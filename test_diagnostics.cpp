@@ -11,6 +11,24 @@ int main(int argc, char **argv){
     qputenv("PATH",bin.path().toUtf8());
     qputenv("WAYLAND_DISPLAY","test-session");
     SystemStatus status;
+    if(app.arguments().contains("--preview-quick")){
+        assert(status.preview());
+        status.start();
+        const auto blocked=[&]{
+            assert(status.notice().contains("Предпросмотр"));
+            assert(!status.deviceBusy() && !status.wifiBusy() && !status.micBusy());
+        };
+        status.loadDevices("saved","unused");
+        blocked();
+        status.setWifi(false);
+        status.setVolume(50);
+        status.toggleMic();
+        status.mute();
+        status.setBrightness(50);
+        assert(!status.networks() && !status.bluetooth());
+        blocked();
+        return 0;
+    }
     int transitions=0;
     QEventLoop loop;
     QObject::connect(&status,&SystemStatus::checksChanged,&loop,[&]{

@@ -53,6 +53,7 @@ QtObject {
     property bool muted: false
     property bool wifiBusy: false
     property bool powerBusy: false
+    property bool preview: false
     property bool powerTest: true
     property bool micBusy: false
     property int microphone: 1
@@ -140,6 +141,9 @@ assert labels()==english
 click(30,29)
 assert page()=="main"
 screenshot("main")
+fake.setProperty("preview",True)
+screenshot("preview")
+fake.setProperty("preview",False)
 window.resize(320,560)
 fake.setProperty("notice",russian["needNetworkTools"])
 screenshot("notice")

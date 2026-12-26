@@ -42,6 +42,7 @@ if(ORBITA_TESTS)
     target_sources(test_notifications PRIVATE NotificationFeed.hpp)
     target_sources(test_diagnostics PRIVATE SystemStatus.hpp)
     target_link_libraries(test_diagnostics PRIVATE Qt6::DBus)
+    add_test(NAME preview COMMAND test_diagnostics --preview-quick)
     qt_add_resources(test_diagnostics probes PREFIX "/" FILES diagnostics.py)
 endif()
 

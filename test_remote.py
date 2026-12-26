@@ -35,6 +35,10 @@ class RemoteTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 check.run("-oProxyCommand=foo")
             self.assertEqual(run.call_count, 1)
+            self.assertEqual(check.run("test@laptop", preview=True), 0)
+            payload = ast.parse(run.call_args.kwargs["input"])
+            flags = {kw.arg:ast.literal_eval(kw.value) for kw in payload.body[-1].value.keywords}
+            self.assertEqual(flags, {"diagnostics":True,"preview":True})
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux session environment")
     def test_cleanup_and_isolation(self):

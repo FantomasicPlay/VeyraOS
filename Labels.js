@@ -1,6 +1,7 @@
 .pragma library
 
 const ru = {
+    "previewMode": "Предпросмотр · изменения отключены",
     "about": "О системе",
     "runChecks": "Проверить систему",
     "runningChecks": "Проверяем службы…",
@@ -155,6 +156,7 @@ const ru = {
 }
 
 const en = {
+    "previewMode": "Preview · changes disabled",
     "about": "About",
     "runChecks": "Run diagnostics",
     "runningChecks": "Checking services…",

@@ -18,7 +18,7 @@ FILES = ("CMakeLists.txt Labels.js main.cpp NotificationFeed.hpp PanelPins.hpp "
          "devices.py diagnostics.py veyra.py test_notifications.cpp test_pins.cpp test_tabs.cpp test_diagnostics.cpp").split()
 
 
-def check(files, diagnostics=True):
+def check(files, diagnostics=True, preview=False):
     import os
     from pathlib import Path
     import subprocess
@@ -54,10 +54,17 @@ def check(files, diagnostics=True):
             [sys.executable, "-I", "-B", "veyra.py", "doctor"] if diagnostics
             else ["./build/veyra", "--check-ui"],
         ]
+        if preview or not diagnostics:
+            cmd = ["./build/veyra", "--preview-quick"]
+            if not diagnostics:
+                cmd.append("--smoke-quick")
+            commands.append(cmd)
         for cmd in commands:
+            if "--preview-quick" in cmd:
+                print("Opening Quick Settings. Close with Esc or the X button.", flush=True)
             try:
                 subprocess.run(cmd, check=True, cwd=tmp, env=env, stdin=subprocess.DEVNULL,
-                               timeout=900 if "--build" in cmd else 90)
+                               timeout=900 if "--build" in cmd or "--preview-quick" in cmd else 90)
             except (OSError, subprocess.SubprocessError) as err:
                 raise SystemExit(f"Check failed: {err}")
     print("Orbita check passed. No installation performed.")
@@ -72,23 +79,23 @@ def snapshot():
         return sha, {name: source.read(name) for name in FILES}
 
 
-def payload(files, diagnostics=True):
+def payload(files, diagnostics=True, preview=False):
     script = ("import sys\n" + inspect.getsource(check)
-              + f"\ncheck({files!r}, diagnostics={diagnostics!r})\n")
+              + f"\ncheck({files!r}, diagnostics={diagnostics!r}, preview={preview!r})\n")
     return script.encode("utf-8")
 
 
-def run(host):
+def run(host, preview=False):
     sha, files = snapshot()
     print("Testing committed revision", sha, flush=True)
     if not host:
-        check(files)
+        check(files, preview=preview)
         return 0
     if host.startswith("-") or any(c.isspace() for c in host):
         raise SystemExit("Expected an SSH alias or user@host.")
     command = ["ssh", "-T", "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes",
                "-o", "StrictHostKeyChecking=yes", host, "python3 -I -X utf8 -"]
-    result = subprocess.run(command, input=payload(files))
+    result = subprocess.run(command, input=payload(files, preview=preview))
     if result.returncode == 255:
         print("SSH connection failed. Check your existing SSH connection and host key.", file=sys.stderr)
     return result.returncode
@@ -97,7 +104,9 @@ def run(host):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", nargs="?", help="SSH alias or user@host. Omit for local Linux.")
+    parser.add_argument("--preview", action="store_true", help="Open temporary Quick Settings after checks")
+    args = parser.parse_args()
     try:
-        sys.exit(run(parser.parse_args().host))
+        sys.exit(run(args.host, args.preview))
     except (OSError, subprocess.CalledProcessError, KeyError) as error:
         sys.exit(str(error))

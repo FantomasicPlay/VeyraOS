@@ -17,6 +17,7 @@ class SystemStatus final : public QObject {
     Q_PROPERTY(bool wifiBusy READ wifiBusy NOTIFY changed)
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     Q_PROPERTY(bool powerBusy READ powerBusy NOTIFY changed)
+    Q_PROPERTY(bool preview READ preview CONSTANT)
     Q_PROPERTY(bool powerTest READ powerTest CONSTANT)
     Q_PROPERTY(QStringList allowedActions READ allowedActions NOTIFY changed)
     Q_PROPERTY(int microphone READ microphone NOTIFY changed)
@@ -105,6 +106,11 @@ class SystemStatus final : public QObject {
         });
         QTimer::singleShot(timeoutMs,p,&QProcess::kill);
         p->start(program,args);
+    }
+    bool previewOnly(){
+        if(!preview()) return false;
+        warn("Предпросмотр · изменения отключены");
+        return true;
     }
     void warn(QString msg){
         message=msg;
@@ -208,6 +214,7 @@ public:
     bool deviceBusy() const { return fetching; }
     QString deviceError() const { return error; }
     Q_INVOKABLE void loadDevices(const QString &page, const QString &selection){
+        if(!selection.isEmpty() && previewOnly()) return;
         static const QStringList pages{"sink","source","profiles","saved","nearby","bluetooth"};
         if(!pages.contains(page)) return;
         if(!selection.isEmpty()){
@@ -249,6 +256,7 @@ public:
     }
     int brightness() const { return light; }
     Q_INVOKABLE void setBrightness(int percent){
+        if(previewOnly()) return;
         if(light<0) return;
         light=qBound(5,percent,100);
         emit changed();
@@ -263,6 +271,7 @@ public:
             });
     }
     Q_INVOKABLE bool bluetooth(){
+        if(previewOnly()) return false;
         if(QProcess::startDetached("blueman-manager",QStringList{})) return true;
         warn("Нужен пакет blueman");
         return false;
@@ -270,6 +279,7 @@ public:
     int microphone() const { return mic; }
     bool micBusy() const { return micWriting; }
     Q_INVOKABLE void toggleMic(){
+        if(previewOnly()) return;
         if(mic<0 || micWriting) return;
         ++micVersion;
         micWriting=true;
@@ -283,6 +293,7 @@ public:
         });
     }
     bool powerBusy() const { return executing; }
+    bool preview() const { return QCoreApplication::arguments().contains("--preview-quick"); }
     bool powerTest() const { return qEnvironmentVariable("ORBITA_POWER_TEST")=="1"; }
     QStringList allowedActions() const { return allowed; }
     Q_INVOKABLE void checkPower(){
@@ -307,6 +318,7 @@ public:
         }
     }
     Q_INVOKABLE void powerAction(const QString &action){
+        if(previewOnly()) return;
         if(executing || !allowed.contains(action)) return;
         if(powerTest()){
             qInfo()<<"[power test]"<<action;
@@ -363,6 +375,7 @@ public:
     }
     void refresh(){readMic();readLight();readPower();readAudio();readWifi();}
     Q_INVOKABLE void setVolume(int value){
+        if(previewOnly()) return;
         if(level<0) return;
         value=qBound(0,value,100);
         level=value;
@@ -371,9 +384,11 @@ public:
         writeAudio({"set-volume",sink,QString::number(value)+"%"});
     }
     Q_INVOKABLE void mute(){
+        if(previewOnly()) return;
         if(level>=0 && !writing) writeAudio({"set-mute",sink,"toggle"});
     }
     Q_INVOKABLE void setWifi(bool on){
+        if(previewOnly()) return;
         if(enabled<0 || wifiWriting || bool(enabled)==on) return;
         ++netVersion;
         wifiWriting=true; emit changed();
@@ -386,6 +401,7 @@ public:
         });
     }
     Q_INVOKABLE bool networks(){
+        if(previewOnly()) return false;
         if(!QStandardPaths::findExecutable("nmtui").isEmpty() &&
            QProcess::startDetached("foot",QStringList{"nmtui","connect"})) return true;
         warn("Для выбора сети нужны Foot и nmtui");

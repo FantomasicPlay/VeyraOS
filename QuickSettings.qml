@@ -569,7 +569,7 @@ Item {
             maximumLineCount: 2; wrapMode: Text.Wrap
             font.pixelSize: 12
             color: systemInfo.notice ? "#ffb9b1" : "#a9bcdb"
-            text: Labels.message(root.labels,systemInfo.notice) || (systemInfo.powerTest && root.page==="power" ? root.labels.testMode : "Orbita OS")
+            text: Labels.message(root.labels,systemInfo.notice) || (systemInfo.powerTest && root.page==="power" ? root.labels.testMode : systemInfo.preview ? root.labels.previewMode : "Orbita OS")
         }
     }
 }

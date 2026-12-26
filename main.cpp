@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QStandardPaths>
 #include <algorithm>
+#include <memory>
 #include "Tasks.hpp"
 #include "SystemStatus.hpp"
 #include "NotificationFeed.hpp"
@@ -52,7 +53,8 @@ public:
     QTimer catalogTimer;
     GAppInfoMonitor *monitor=nullptr;
     Q_SIGNAL void catalogChanged();
-    Shell() {
+    explicit Shell(bool preview=false) {
+        if(preview) return;
         readApps();
         if(QCoreApplication::arguments().contains("--check-ui")) return;
         tasks.init(pins,apps);
@@ -307,7 +309,25 @@ int main(int argc,char **argv){
     QGuiApplication app(argc,argv);
     if(!app.platformName().startsWith("wayland")) return 1;
     QIcon::setThemeName("Papirus-Dark");
-    Shell shell;
+    const bool preview=app.arguments().contains("--preview-quick");
+    std::unique_ptr<QTemporaryDir> isolated;
+    if(preview){
+        isolated=std::make_unique<QTemporaryDir>();
+        if(!isolated->isValid()) return 2;
+        qputenv("XDG_CONFIG_HOME",isolated->path().toUtf8());
+        qputenv("ORBITA_POWER_TEST","1");
+    }
+    Shell shell(preview);
+    if(preview){
+        if(!shell.setupQuick()) return 2;
+        QObject::connect(&shell.quick,&QWindow::visibleChanged,&app,
+                         [&app](bool visible){ if(!visible) app.quit(); });
+        shell.status.start();
+        shell.quick.show();
+        const int timeout=app.arguments().contains("--smoke-quick") ? 800 : 600000;
+        QTimer::singleShot(timeout,&shell.quick,&QWindow::hide);
+        return app.exec();
+    }
     if(!shell.setupQuick() || !shell.setupPopup() || !shell.prepare(shell.menu,false)||!shell.prepare(shell.panel,true)) return 2;
     if(app.arguments().contains("--check-ui")) return 0;
     shell.status.start();
