@@ -148,7 +148,6 @@ class SystemStatus final : public QObject {
                     if(!row.startsWith("yes:")) continue;
                     signalLevel=qBound(0,row.section(':',1,1).toInt(),100);
                     network=row.section(':',2);
-                    if(network.isEmpty()) network="Скрытая сеть";
                     break;
                 }
                 emit changed();

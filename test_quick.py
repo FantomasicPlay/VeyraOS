@@ -102,14 +102,36 @@ def page():
 
 click(310,28)
 assert page()=="panel"
-click(120,146)
+click(120,125)
 assert fake.property("values").toVariant()["seconds"]
 if os.getenv("ORBITA_QT_SHOTS"):
     assert window.grabWindow().save(str(Path(os.environ["ORBITA_QT_SHOTS"])/"review-prefs.png"))
-click(120,381)
+def screenshot(name):
+    QTest.qWait(145)
+    if os.getenv("ORBITA_QT_SHOTS"):
+        assert window.grabWindow().save(str(Path(os.environ["ORBITA_QT_SHOTS"])/("review-en-"+name+".png")))
+
+
+def labels():
+    return root.property("labels").toVariant()
+
+
+russian=labels()
+click(335,278)
+english=labels()
+assert english["power"]=="Power" and russian["power"]=="Питание"
+assert english.keys()==russian.keys() and all(english.values()) and all(russian.values())
+assert all(not any("А" <= ch <= "я" for ch in value) for value in english.values())
+screenshot("prefs")
+click(270,278)
+assert labels()==russian
+click(120,380)
 assert not fake.property("values").toVariant()["seconds"]
+click(335,278)
+assert labels()==english
 click(30,29)
 assert page()=="main"
+screenshot("main")
 for x, y, section in [(50, 378, "sink"), (194, 378, "bluetooth"),
                       (200, 320, "profiles"), (340, 90, "saved")]:
     click(x, y)
@@ -120,6 +142,10 @@ for x, y, section in [(50, 378, "sink"), (194, 378, "bluetooth"),
         click(90, 139)
         assert fake.property("lastKey") == "sample"
     if section == "saved":
+        click(238,76)
+        assert fake.property("lastPage")=="nearby"
+        screenshot("wifi")
+        click(70,76)
         click(90, 139)
         click(76, 281)
         assert page() == "devices"
@@ -143,16 +169,19 @@ click(110, 90)
 assert fake.property("radio") == 1
 root.setProperty("page", "calendar")
 click(347, 73)
+screenshot("calendar")
 month = root.property("month")
 click(244, 390)
 assert page() == "alerts"
 click(243, 76)
 assert fake.property("history")
+screenshot("history")
 click(100, 146)
 click(30, 29)
 assert root.property("month") == month and page() == "calendar"
 assert not fake.property("items").toVariant()
 root.setProperty("page", "power")
+screenshot("power")
 click(123, 132)
 assert not root.property("pending")
 click(123, 82)

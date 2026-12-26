@@ -10,8 +10,10 @@ int main(){
     assert(!prefs.values()["seconds"].toBool());
     assert(!prefs.toggle("unsupported"));
     assert(prefs.toggle("seconds"));
+    assert(prefs.toggle("english"));
     PanelPreferences restored(prefsPath);
     assert(restored.values()["seconds"].toBool());
+    assert(restored.values()["english"].toBool());
     assert(restored.reset());
     assert(!PanelPreferences(prefsPath).values()["seconds"].toBool());
     const auto path=tmp.filePath("orbita/panel-pins.json");

@@ -25,7 +25,7 @@ endfunction()
 protocol(veyra-wlr /usr/share/wlr-protocols/unstable/wlr-foreign-toplevel-management-unstable-v1.xml)
 protocol(veyra-ext /usr/share/wayland-protocols/staging/ext-foreign-toplevel-list/ext-foreign-toplevel-list-v1.xml)
 target_link_libraries(veyra PRIVATE Qt6::Quick Qt6::Network Qt6::DBus LayerShellQt::Interface PkgConfig::GIO)
-qt_add_resources(veyra ui PREFIX "/" FILES devices.py DevicePage.qml Panel.qml Menu.qml Glass.qml Tile.qml Switcher.qml QuickSettings.qml StatusIcon.qml)
+qt_add_resources(veyra ui PREFIX "/" FILES Labels.js devices.py DevicePage.qml Panel.qml Menu.qml Glass.qml Tile.qml Switcher.qml QuickSettings.qml StatusIcon.qml)
 install(TARGETS veyra RUNTIME DESTINATION bin)
 
 option(ORBITA_TESTS "Build isolated desktop service tests" OFF)

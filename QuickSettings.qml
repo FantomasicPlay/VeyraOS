@@ -1,8 +1,10 @@
+import "Labels.js" as Labels
 import QtQuick
 import QtQuick.Controls
 
 Item {
     id: root
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     property string page: "main"
     onPageChanged: {
         prefError=false
@@ -18,10 +20,10 @@ Item {
     readonly property bool online: systemInfo.radio===1
     readonly property bool hasAudio: systemInfo.volume>=0
     readonly property bool charging: systemInfo.powerState==="Charging"
-    readonly property string batteryText: systemInfo.charge<0 ? "Нет данных" :
-        systemInfo.powerState==="Full" ? "Заряжено" :
-        charging ? "Заряжается" :
-        systemInfo.powerState==="Discharging" ? "От батареи" : "Питание"
+    readonly property string batteryText: systemInfo.charge<0 ? root.labels.noData :
+        systemInfo.powerState==="Full" ? root.labels.full :
+        charging ? root.labels.charging :
+        systemInfo.powerState==="Discharging" ? root.labels.onBattery : root.labels.power
     function details(pageName) {
         devices.open(pageName)
         root.page = "devices"
@@ -73,7 +75,7 @@ Item {
         MouseArea { anchors.fill: parent }
         Caption {
             x: devices.visible || alerts.visible || prefs.visible ? 60 : 20; y: 17; width: parent.width-x-52
-            text: prefs.visible ? "Панель задач" : alerts.visible ? "Уведомления" : devices.visible ? devices.title : root.page==="calendar" ? "Календарь" : root.page==="power" ? "Питание" : "Быстрые настройки"
+            text: prefs.visible ? root.labels.panel : alerts.visible ? root.labels.notifications : devices.visible ? devices.title : root.page==="calendar" ? root.labels.calendar : root.page==="power" ? root.labels.power : root.labels.quick
             font.pixelSize: 18; font.weight: Font.DemiBold
         }
         ControlButton {
@@ -85,7 +87,7 @@ Item {
         ControlButton {
             visible: devices.visible || alerts.visible || prefs.visible
             x: 16; y: 12; width: 32; height: 32
-            hint: "Назад"
+            hint: root.labels.back
             onInvoked: if (prefs.visible) root.page="main"; else if (alerts.visible) root.page="calendar"; else devices.goBack()
             Caption { anchors.centerIn: parent; text: "‹"; font.pixelSize: 22 }
         }
@@ -93,7 +95,7 @@ Item {
             visible: root.page==="main"
             anchors.right: parent.right; anchors.rightMargin: 56
             y: 12; width: 32; height: 32
-            hint: "Панель задач"
+            hint: root.labels.panel
             onInvoked: root.page="panel"
             Rectangle {
                 anchors.centerIn: parent; width: 18; height: 14; radius: 3
@@ -107,15 +109,15 @@ Item {
             x: 16; y: 62; width: card.width-32; spacing: 9
             Repeater {
                 model: [
-                    { key: "clock24", label: "24-часовой формат" },
-                    { key: "seconds", label: "Секунды на часах" },
-                    { key: "battery", label: "Заряд в процентах" },
-                    { key: "layout", label: "Индикатор раскладки" }
+                    { key: "clock24", label: root.labels.clock24 },
+                    { key: "seconds", label: root.labels.seconds },
+                    { key: "battery", label: root.labels.battery },
+                    { key: "layout", label: root.labels.layout }
                 ]
                 delegate: ControlButton {
                     id: option
                     required property var modelData
-                    width: prefs.width; height: 52
+                    width: prefs.width; height: 40
                     selected: !!panelPrefs.values[modelData.key]
                     onInvoked: root.prefError=!panelPrefs.toggle(modelData.key)
                     Caption {
@@ -133,16 +135,36 @@ Item {
                     }
                 }
             }
+            Row {
+                height: 40; width: prefs.width; spacing: 6
+                Caption {
+                    text: root.labels.language
+                    leftPadding: 14; width: parent.width-136
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Repeater {
+                    model: ["RU", "EN"]
+                    delegate: ControlButton {
+                        id: langButton
+                        required property string modelData
+                        width: 62; height: 40
+                        selected: (modelData==="EN")===!!panelPrefs.values.english
+                        hint: modelData==="EN" ? "English" : "Русский"
+                        onInvoked: if(!selected) root.prefError=!panelPrefs.toggle("english")
+                        Caption { anchors.centerIn: parent; text: langButton.modelData }
+                    }
+                }
+            }
             Caption {
                 width: parent.width; height: 48; wrapMode: Text.WordWrap
                 font.pixelSize: 13; color: root.prefError ? "#ffbfba" : "#b9c9e6"
-                text: root.prefError ? "Не удалось сохранить настройки панели" :
-                    "На узком экране часть индикаторов скрывается автоматически."
+                text: root.prefError ? root.labels.prefsError :
+                    root.labels.compact
             }
             ControlButton {
                 width: parent.width; height: 42
                 onInvoked: root.prefError=!panelPrefs.reset()
-                Caption { anchors.centerIn: parent; text: "Вернуть стандартные настройки" }
+                Caption { anchors.centerIn: parent; text: root.labels.reset }
             }
         }
         DevicePage {
@@ -158,7 +180,7 @@ Item {
             x: 16; y: 58; width: card.width-88; height: 66
             selected: root.online
             enabled: systemInfo.radio>=0 && !systemInfo.wifiBusy
-            hint: root.online ? "Выключить Wi-Fi" : "Включить Wi-Fi"
+            hint: root.online ? root.labels.wifiOff : root.labels.wifiOn
             onInvoked: {
                 if (root.online) {
                     devices.askDisableWifi()
@@ -173,20 +195,20 @@ Item {
             Caption {
                 x: 52; y: 11; width: parent.width-64
                 font.weight: Font.DemiBold
-                text: systemInfo.wifiBusy ? "Переключение…" :
-                      systemInfo.radio<0 ? "Wi-Fi недоступен" :
-                      root.online ? "Wi-Fi включён" : "Wi-Fi выключен"
+                text: systemInfo.wifiBusy ? root.labels.switching :
+                      systemInfo.radio<0 ? root.labels.noWifi :
+                      root.online ? root.labels.wifiEnabled : root.labels.wifiDisabled
             }
             Caption {
                 x: 52; y: 34; width: parent.width-64
                 color: "#c5d6ef"; font.pixelSize: 13
-                text: root.connected ? systemInfo.ssid + "  ·  "+systemInfo.strength+"%" :
-                      root.online ? "Нет подключения" : "Беспроводная сеть"
+                text: root.connected ? (systemInfo.ssid || root.labels.hiddenNetwork) + "  ·  "+systemInfo.strength+"%" :
+                      root.online ? root.labels.offline : root.labels.wireless
             }
         }
         ControlButton {
             x: card.width-66; y: 58; width: 50; height: 66
-            hint: "Сети Wi-Fi"
+            hint: root.labels.wifiNetworks
             onInvoked: root.details("wifi")
             Caption { anchors.centerIn: parent; font.pixelSize: 25; text: "›" }
         }
@@ -194,7 +216,7 @@ Item {
             x: 16; y: 145; height: 42; width: 42
             selected: root.hasAudio && !systemInfo.muted
             enabled: root.hasAudio
-            hint: systemInfo.muted ? "Включить звук" : "Выключить звук"
+            hint: systemInfo.muted ? root.labels.unmute : root.labels.mute
             onInvoked: systemInfo.mute()
             StatusIcon {
                 anchors.centerIn: parent; kind: "audio"
@@ -203,8 +225,8 @@ Item {
         }
         Caption {
             x: 73; y: 141; font.pixelSize: 13; width: card.width-200
-            text: !root.hasAudio ? "Нет звука · проверь wpctl" :
-                  systemInfo.muted ? "Звук выключен" : "Громкость"
+            text: !root.hasAudio ? root.labels.noAudio :
+                  systemInfo.muted ? root.labels.muted : root.labels.volume
         }
         Caption {
             y: 140; anchors.right: parent.right; anchors.rightMargin: 72
@@ -215,7 +237,7 @@ Item {
             x: card.width-58; y: 145; height: 42; width: 42
             enabled: systemInfo.microphone>=0 && !systemInfo.micBusy
             selected: systemInfo.microphone===1
-            hint: systemInfo.microphone===1 ? "Выключить микрофон" : "Включить микрофон"
+            hint: systemInfo.microphone===1 ? root.labels.muteMic : root.labels.unmuteMic
             Accessible.name: hint
             onInvoked: systemInfo.toggleMic()
             StatusIcon {
@@ -245,10 +267,10 @@ Item {
                 color: gain.pressed ? "#dfc3ff" : "#eff9ff"
             }
         }
-        Caption { x: 18; y: 207; text: "Яркость"; font.pixelSize: 13 }
+        Caption { x: 18; y: 207; text: root.labels.brightness; font.pixelSize: 13 }
         Caption {
             anchors.right: parent.right; anchors.rightMargin: 20; y: 207
-            text: systemInfo.brightness<0 ? "Недоступна" : Math.round(lightSlider.value)+"%"
+            text: systemInfo.brightness<0 ? root.labels.unavailable : Math.round(lightSlider.value)+"%"
         }
         Slider {
             id: lightSlider
@@ -269,17 +291,17 @@ Item {
         }
         Rectangle { x: 16; y: 271; width: parent.width-32; height: 1; color: "#30ffffff" }
         StatusIcon { x: 18; y: 284; kind: "keyboard"; ink: "#d3c4ef" }
-        Caption { x: 50; y: 286; text: "Раскладка" }
+        Caption { x: 50; y: 286; text: root.labels.keyboard }
         Caption { y: 286; anchors.right: parent.right; anchors.rightMargin: 20; text: tasks.layoutCode }
         ControlButton {
             x: 16; y: 309; width: parent.width-32; height: 36
-            hint: "Режим питания"
+            hint: root.labels.profile
             onInvoked: root.details("profiles")
             StatusIcon {
             x: 9; y: 7; kind: "battery"; charging: root.charging
             value: Math.max(0,systemInfo.charge); ink: "#d3c4ef"
         }
-        Caption { x: 40; y: 9; width: parent.width-125; text: systemInfo.charge<0 ? "Режим питания" : root.batteryText }
+        Caption { x: 40; y: 9; width: parent.width-125; text: systemInfo.charge<0 ? root.labels.profile : root.batteryText }
         Caption {
             y: 9; anchors.right: parent.right; anchors.rightMargin: 36
             text: systemInfo.charge<0 ? "" : systemInfo.charge+"%"
@@ -290,7 +312,7 @@ Item {
             x: 16; y: 355; spacing: 10
             ControlButton {
                 width: (card.width-52)/3; height: 48
-                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: "Звук" }
+                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: root.labels.sound }
                 onInvoked: root.details("sound")
             }
             ControlButton {
@@ -300,7 +322,7 @@ Item {
             }
             ControlButton {
                 width: (card.width-52)/3; height: 48
-                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: "Питание" }
+                Caption { anchors.centerIn: parent; width: parent.width-8; horizontalAlignment: Text.AlignHCenter; text: root.labels.power }
                 onInvoked: { root.pending=""; systemInfo.checkPower(); root.page="power" }
             }
         }
@@ -310,11 +332,11 @@ Item {
             visible: root.page==="power"
             Repeater {
                 model: [
-                    { key: "suspend", label: "Сон" },
-                    { key: "reboot", label: "Перезагрузка" },
-                    { key: "poweroff", label: "Выключение" },
-                    { key: "logout", label: "Выйти из сеанса" },
-                    { key: "hibernate", label: "Гибернация" }
+                    { key: "suspend", label: root.labels.sleep },
+                    { key: "reboot", label: root.labels.restart },
+                    { key: "poweroff", label: root.labels.shutdown },
+                    { key: "logout", label: root.labels.logout },
+                    { key: "hibernate", label: root.labels.hibernate }
                 ]
                 delegate: ControlButton {
                     required property var modelData
@@ -330,18 +352,18 @@ Item {
                     }
                 }
             }
-            Caption { text: systemInfo.powerBusy ? "Выполняется…" : root.pending ? root.actionTitle+"?" : "Выбери действие"; font.pixelSize: 16 }
+            Caption { text: systemInfo.powerBusy ? root.labels.working : root.pending ? root.actionTitle+"?" : root.labels.choose; font.pixelSize: 16 }
             Row {
                 spacing: 10
                 ControlButton {
                     width: (card.width-42)/2; height: 46
-                    Caption { anchors.centerIn: parent; text: "Назад" }
+                    Caption { anchors.centerIn: parent; text: root.labels.back }
                     onInvoked: backend.backFromPower()
                 }
                 ControlButton {
                     width: (card.width-42)/2; height: 46; enabled: !systemInfo.powerBusy && systemInfo.allowedActions.indexOf(root.pending)>=0
                     selected: true
-                    Caption { anchors.centerIn: parent; text: "Подтвердить" }
+                    Caption { anchors.centerIn: parent; text: root.labels.confirm }
                     onInvoked: { systemInfo.powerAction(root.pending); root.pending="" }
                 }
             }
@@ -353,7 +375,7 @@ Item {
             id: cal
             Caption {
                 anchors.horizontalCenter: parent.horizontalCenter; y: 64
-                text: Qt.locale("ru_RU").standaloneMonthName(root.month.getMonth())+" "+root.month.getFullYear()
+                text: Qt.locale(panelPrefs.values.english ? "en_US" : "ru_RU").standaloneMonthName(root.month.getMonth())+" "+root.month.getFullYear()
                 font.pixelSize: 17; font.capitalization: Font.Capitalize
             }
             Repeater {
@@ -378,7 +400,7 @@ Item {
                         color: today ? "#6948a4" : "transparent"
                         Caption {
                             anchors.centerIn: parent
-                            text: parent.index<7 ? ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"][parent.index] :
+                            text: parent.index<7 ? [root.labels.mon,root.labels.tue,root.labels.wed,root.labels.thu,root.labels.fri,root.labels.sat,root.labels.sun][parent.index] :
                                   parent.day>0 && parent.day<=cal.days ? parent.day : ""
                             color: parent.index<7 ? "#d3baff" : parent.index%7>4 ? "#b9adff" : "#eef6ff"
                         }
@@ -387,13 +409,13 @@ Item {
             }
             ControlButton {
                 x: 16; y: 372; height: 38; width: (parent.width-42)*0.4
-                Caption { anchors.centerIn: parent; text: "Сегодня" }
+                Caption { anchors.centerIn: parent; text: root.labels.today }
                 onInvoked: root.month=new Date()
             }
             ControlButton {
                 anchors.right: parent.right; anchors.rightMargin: 16
                 y: 372; height: 38; width: (parent.width-42)*0.6
-                Caption { anchors.centerIn: parent; text: "Уведомления  ›" }
+                Caption { anchors.centerIn: parent; text: root.labels.goAlerts }
                 onInvoked: root.page="alerts"
             }
         }
@@ -406,7 +428,7 @@ Item {
             Row {
                 width: parent.width; spacing: 8
                 Repeater {
-                    model: ["Сейчас","История"]
+                    model: [root.labels.current,root.labels.history]
                     delegate: ControlButton {
                         required property int index
                         required property string modelData
@@ -439,7 +461,7 @@ Item {
                             width: parent.width
                             color: "#cdb6ff"; font.pixelSize: 12
                             maximumLineCount: 1
-                            text: entry.modelData.app || "Система"
+                            text: entry.modelData.app || root.labels.system
                         }
                         Caption {
                             width: parent.width; visible: !!text
@@ -463,20 +485,20 @@ Item {
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                 visible: !messages.count
                 color: "#c5d6ef"
-                text: feed.loading ? "Загрузка…" : feed.failed ? "Служба уведомлений Mako недоступна" :
-                      feed.history ? "История пуста" : "Новых уведомлений нет"
+                text: feed.loading ? root.labels.loading : feed.failed ? root.labels.noMako :
+                      feed.history ? root.labels.emptyHistory : root.labels.emptyAlerts
             }
             ControlButton {
                 width: parent.width; y: 312; height: 38
                 enabled: !feed.loading
-                Caption { anchors.centerIn: parent; text: "Обновить" }
+                Caption { anchors.centerIn: parent; text: root.labels.refresh }
                 onInvoked: feed.open(feed.history)
             }
         }
         Caption {
             x: 18; y: 422; width: parent.width-36; font.pixelSize: 12
             color: systemInfo.notice ? "#ffb9b1" : "#a9bcdb"
-            text: systemInfo.notice || (systemInfo.powerTest && root.page==="power" ? "Тестовый режим" : "Orbita OS")
+            text: Labels.message(root.labels,systemInfo.notice) || (systemInfo.powerTest && root.page==="power" ? root.labels.testMode : "Orbita OS")
         }
     }
 }

@@ -1,7 +1,9 @@
+import "Labels.js" as Labels
 import QtQuick
 import QtQuick.Controls
 Glass {
     id: menu
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     animateOpening: true
     property string pinId: ""
     property bool removing: false
@@ -9,11 +11,14 @@ Glass {
     property var matches: {
         const words=query.text.trim().toLowerCase().split(/\s+/)
         return programs.filter(a=>{
-            const text=(a.name+" "+a.key+" "+(a.keywords || "")).toLowerCase()
+            const text=(menu.displayName(a)+" "+a.name+" "+a.key+" "+(a.keywords || "")).toLowerCase()
             return words.every(word=>text.includes(word))
         })
     }
-    function run(idString) { errorLabel.text=backend.launch(idString) }
+    function displayName(app) {
+        return app.key.startsWith("pcmanfm-qt") ? labels.files : app.name
+    }
+    function run(idString) { errorLabel.text=Labels.message(labels,backend.launch(idString)) }
     Connections {
         target: menu.Window.window
         function onVisibleChanged() {
@@ -26,7 +31,7 @@ Glass {
     Shortcut { sequence: "Escape"; onActivated: { if (menu.pinId) menu.pinId=""; else backend.toggle() } }
     TextField {
         id: query; x: 20; y: 20; height: 44; width: parent.width-40
-        placeholderText: "Поиск приложений"; focus: true
+        placeholderText: menu.labels.searchApps; focus: true
         color: "white"; placeholderTextColor: "#becce9"; leftPadding: 16; font.pixelSize: 16
         background: Rectangle { radius: 7; color: "#46060c18"; border.color: "#32ffffff" }
         readOnly: !!menu.pinId
@@ -41,7 +46,7 @@ Glass {
         delegate: Tile {
             required property var modelData
             width: grid.cellWidth-4; height: 82; caption: true
-            label: modelData.name; iconName: modelData.icon
+            label: menu.displayName(modelData); iconName: modelData.icon
             taskButton: true
             onClicked: menu.run(modelData.key)
             onAlternate: button => {
@@ -58,7 +63,7 @@ Glass {
     }
     Text {
         anchors.centerIn: parent; visible: !menu.matches.length
-        text: "Ничего не найдено"; color: "#dae0ff"
+        text: menu.labels.noResults; color: "#dae0ff"
     }
     Text {
         id: errorLabel; x: 20; y: parent.height-36; width: powerButton.x-x-12
@@ -70,7 +75,7 @@ Glass {
         anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
         width: 108; height: 34
         hoverEnabled: true
-        text: "Питание"
+        text: menu.labels.power
         onClicked: backend.openMenuPower()
         background: Rectangle {
             radius: 7
@@ -102,13 +107,13 @@ Glass {
         id: pinAction
         width: Math.min(235,menu.width-24); height: 46
         visible: !!menu.pinId
-        text: menu.removing ? "Открепить от панели" : "Закрепить на панели"
+        text: menu.removing ? menu.labels.unpin : menu.labels.pin
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
         onClicked: {
             const ok=tasks.editPin(menu.pinId,menu.removing ? "unpin" : "pin")
             menu.pinId=""
-            errorLabel.text=ok ? "" : "Не удалось сохранить панель"
+            errorLabel.text=ok ? "" : menu.labels.pinFailed
         }
         background: Rectangle {
             radius: 9

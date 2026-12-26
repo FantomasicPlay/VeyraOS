@@ -32,6 +32,7 @@ QtObject {
     property var pinKeys: ["a","b","c"]
     property var groups: [{group:"b", key:"b", name:"Terminal", pinIndex:1,
                             rows:[{id:2, title:"Terminal", active:true}]}]
+    function english() { values=Object.assign({},values,{english:true}) }
     property var values: ({clock24:false,seconds:true,battery:true,layout:true})
     property string layoutCode: "EN"
     property int radio: 1
@@ -61,6 +62,7 @@ fake=mock.create()
 assert fake, mock.errors()
 ctx=window.rootContext()
 ctx.setContextProperty("tasks",fake)
+ctx.setContextProperty("panelPrefs",fake)
 ctx.setContextProperty("compositorBlur",False)
 ctx.setContextProperty("programs",[dict(name=name, key=key, icon="") for key,name in
     [("a","Terminal"),("d","Telegram"),("e","Browser"),("f","Files")]])
@@ -89,6 +91,9 @@ root=load("Menu",490,280)
 click(190,105,True)
 assert root.property("pinId")=="d"
 snap("menu")
+fake.english()
+assert root.property("labels").toVariant()["pin"]=="Pin to taskbar"
+snap("en-menu")
 click(230,186)
 assert fake.property("operation")=="d pin"
 click(60,105,True)
@@ -112,7 +117,7 @@ root=load("Switcher",310,236)
 for x,y,operation in [(70,144,"left"),(230,144,"right"),(150,106,"unpin")]:
     fake.openGroup.emit("b",True,0)
     QTest.qWait(80)
-    snap("switcher")
+    snap("en-switcher")
     click(x,y)
     assert fake.property("operation")=="b "+operation, fake.property("operation")
 fake.setProperty("saving",False)
@@ -130,7 +135,7 @@ class StubIcons(QQuickImageProvider):
         return image
 
 window.engine().addImageProvider("theme",StubIcons())
-for name in ("panelPrefs","backend","systemInfo"):
+for name in ("backend","systemInfo"):
     ctx.setContextProperty(name,fake)
 root=load("Panel",1024,60)
 assert root.property("clock").count(":")==2

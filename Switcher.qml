@@ -1,8 +1,10 @@
+import "Labels.js" as Labels
 import QtQuick
 import QtQuick.Controls
 
 Item {
     id: root
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     property string selected: ""
     property bool listing: false
     readonly property bool pinned: app.pinIndex >= 0
@@ -12,7 +14,7 @@ Item {
         const key = app.key
         if (!key) return
         if (tasks.editPin(key, operation)) tasks.hide()
-        else pinError = "Не удалось сохранить"
+        else pinError = root.labels.saveError
     }
     readonly property var app: tasks.groups.find(a => a.group === selected) || ({rows:[]})
     readonly property bool cycling: selected === "@tabs"
@@ -198,7 +200,7 @@ Item {
             }
         }
         ActionRow {
-            label: "Новое окно"; symbol: "+"; enabled: !!root.app.key
+            label: root.labels.newWindow; symbol: "+"; enabled: !!root.app.key
             onChosen: {
                 let key=root.app.key
                 tasks.hide()
@@ -207,7 +209,7 @@ Item {
             }
         }
         ActionRow {
-            label: root.pinned ? "Открепить от панели" : "Закрепить на панели"
+            label: root.pinned ? root.labels.unpin : root.labels.pin
             symbol: root.pinned ? "−" : "+"
             enabled: !!root.app.key
             onChosen: root.editPin(root.pinned ? "unpin" : "pin")
@@ -215,18 +217,18 @@ Item {
         Row {
             visible: root.movable; width: parent.width
             ActionRow {
-                width: parent.width/2; label: "Влево"; symbol: "‹"
+                width: parent.width/2; label: root.labels.left; symbol: "‹"
                 enabled: root.app.pinIndex > 0
                 onChosen: root.editPin("left")
             }
             ActionRow {
-                width: parent.width/2; label: "Вправо"; symbol: "›"
+                width: parent.width/2; label: root.labels.right; symbol: "›"
                 enabled: root.app.pinIndex < tasks.pinKeys.length-1
                 onChosen: root.editPin("right")
             }
         }
         ActionRow {
-            label: "Закрыть все окна"; symbol: "×"; enabled: root.rows.length>0
+            label: root.labels.closeAll; symbol: "×"; enabled: root.rows.length>0
             onChosen: {
                 let ids=root.rows.map(w => w.id)
                 tasks.hide()

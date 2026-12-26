@@ -237,6 +237,7 @@ public:
         layer->setExclusiveZone(-1);
         layer->setKeyboardInteractivity(W::KeyboardInteractivityNone);
         popup.engine()->addImageProvider("theme",new Icons);
+        popup.rootContext()->setContextProperty("panelPrefs",&panelPrefs);
         popup.rootContext()->setContextProperty("tasks",&tasks);
         popup.rootContext()->setContextProperty("backend",this);
         popup.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));

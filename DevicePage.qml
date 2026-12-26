@@ -1,8 +1,10 @@
+import "Labels.js" as Labels
 import QtQuick
 import QtQuick.Controls
 
 Item {
     id: view
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     property string section: ""
     property string tab: ""
     property string pendingKey: ""
@@ -12,21 +14,21 @@ Item {
     readonly property bool bt: section === "bluetooth"
     readonly property bool sound: section === "sound"
     readonly property bool asking: pendingKey.length > 0
-    readonly property string title: sound ? "Звук" : wifi ? "Wi-Fi" : bt ? "Bluetooth" : "Режим питания"
+    readonly property string title: sound ? view.labels.sound : wifi ? "Wi-Fi" : bt ? "Bluetooth" : view.labels.profile
     readonly property string emptyText: ({
-        sink: "Устройства вывода не найдены",
-        source: "Микрофоны не найдены",
-        saved: "Сохранённых сетей нет",
-        nearby: "Рядом нет видимых сетей",
-        bluetooth: "Нет доступных устройств",
-        profiles: "Нет доступных профилей"
+        sink: view.labels.outputEmpty,
+        source: view.labels.inputEmpty,
+        saved: view.labels.savedEmpty,
+        nearby: view.labels.nearbyEmpty,
+        bluetooth: view.labels.btEmpty,
+        profiles: view.labels.profileEmpty
     })[tab] || ""
     readonly property string failure: systemInfo.deviceError === "change"
-        ? (wifi ? "Подключиться не удалось. Проверь сеть в NetworkManager." : "Не удалось изменить настройку. Обнови список.")
-        : sound ? "Проверь, запущен ли звуковой сервер и установлен ли pactl."
-        : bt ? "Адаптер или служба Bluetooth недоступны."
-        : wifi ? "NetworkManager недоступен."
-        : "Профили недоступны. Проверь службу power-profiles-daemon."
+        ? (wifi ? view.labels.wifiFailed : view.labels.changeFailed)
+        : sound ? view.labels.audioFailed
+        : bt ? view.labels.btFailed
+        : wifi ? view.labels.networkFailed
+        : view.labels.profileFailed
 
     function open(name) {
         section = name
@@ -35,7 +37,7 @@ Item {
     function askDisableWifi() {
         section = "wifi"
         tab = "saved"
-        pendingLabel = "Выключить Wi-Fi?"
+        pendingLabel = view.labels.wifiQuestion
         pendingKey = "disable-wifi"
     }
     function load(key) {
@@ -94,7 +96,7 @@ Item {
         width: parent.width
         spacing: 8
         Repeater {
-            model: view.sound ? ["Вывод", "Ввод"] : ["Мои сети", "Рядом"]
+            model: view.sound ? [view.labels.output, view.labels.input] : [view.labels.saved, view.labels.nearby]
             delegate: Option {
                 required property int index
                 required property string modelData
@@ -123,12 +125,16 @@ Item {
                 required property var modelData
                 width: list.width-6; height: 55
                 chosen: modelData.active
-                Accessible.name: modelData.label + " " + modelData.detail
+                readonly property string titleText: view.tab==="profiles" ? Labels.message(view.labels,modelData.label) : modelData.label
+                readonly property string detailText: view.tab==="nearby"
+                    ? modelData.detail.replace(Labels.catalog(false).openWifi,view.labels.openWifi)
+                    : Labels.message(view.labels,modelData.detail)
+                Accessible.name: titleText + " " + detailText
                 hoverEnabled: true
                 focusPolicy: modelData.available ? Qt.StrongFocus : Qt.NoFocus
                 onClicked: view.choose(modelData)
                 ToolTip.visible: hovered && (nameText.truncated || view.tab === "nearby")
-                ToolTip.text: view.tab === "nearby" ? "Открыть список сетей NetworkManager" : modelData.label
+                ToolTip.text: view.tab === "nearby" ? view.labels.openNetworks : titleText
                 ToolTip.delay: 450
                 contentItem: Item {
                     Column {
@@ -137,12 +143,12 @@ Item {
                         LabelText {
                             id: nameText
                             width: parent.width
-                            text: device.modelData.label
+                            text: device.titleText
                         }
                         LabelText {
                             visible: !!text; width: parent.width
                             color: "#bdcde8"; font.pixelSize: 12
-                            text: device.modelData.detail
+                            text: device.detailText
                         }
                     }
                     LabelText {
@@ -161,9 +167,9 @@ Item {
             wrapMode: Text.Wrap
             visible: !list.count
             color: "#c5d6ef"
-            text: view.wifi && systemInfo.radio < 0 ? "NetworkManager недоступен" :
-                  view.wifi && !view.online ? "Включи Wi-Fi в быстрых настройках" :
-                  systemInfo.deviceBusy ? "Загрузка…" : systemInfo.deviceError ? view.failure : view.emptyText
+            text: view.wifi && systemInfo.radio < 0 ? view.labels.networkMissing :
+                  view.wifi && !view.online ? view.labels.wifiHint :
+                  systemInfo.deviceBusy ? view.labels.loading : systemInfo.deviceError ? view.failure : view.emptyText
         }
     }
     readonly property bool online: systemInfo.radio === 1
@@ -178,15 +184,15 @@ Item {
         LabelText {
             width: parent.width; wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            text: view.pendingKey === "disable-wifi" ? "Удалённое подключение по Wi-Fi прервётся." : view.wifi ? "Сменить сеть? Удалённое подключение может прерваться."
-                            : "Отключить? Беспроводные устройства могут перестать работать."
+            text: view.pendingKey === "disable-wifi" ? view.labels.disconnectWarn : view.wifi ? view.labels.switchWarn
+                            : view.labels.btWarn
         }
         Row {
             spacing: 8
-            Option { width: (view.width-8)/2; text: "Отмена"; onClicked: view.goBack() }
+            Option { width: (view.width-8)/2; text: view.labels.cancel; onClicked: view.goBack() }
             Option {
                 width: (view.width-8)/2; chosen: true
-                text: view.wifi && view.pendingKey !== "disable-wifi" ? "Подключиться" : "Отключить"
+                text: view.wifi && view.pendingKey !== "disable-wifi" ? view.labels.join : view.labels.disconnect
                 onClicked: {
                     const key = view.pendingKey
                     view.pendingKey = ""
@@ -202,7 +208,7 @@ Item {
         visible: !view.asking
         anchors.bottom: parent.bottom; width: parent.width; spacing: 8
         Option {
-            text: "Обновить"
+            text: view.labels.refresh
             width: (view.wifi || view.bt) ? 106 : view.width
             enabled: !systemInfo.deviceBusy
             onClicked: view.load(view.tab)
@@ -210,7 +216,7 @@ Item {
         Option {
             visible: view.wifi || view.bt
             width: view.width-114
-            text: view.bt ? "Добавить устройство" : "Настроить сеть"
+            text: view.bt ? view.labels.addDevice : view.labels.configure
             onClicked: if (view.bt ? systemInfo.bluetooth() : systemInfo.networks()) backend.closeQuick()
         }
     }

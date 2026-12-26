@@ -1,6 +1,8 @@
+import "Labels.js" as Labels
 import QtQuick
 Glass {
     id: bar
+    readonly property var labels: Labels.catalog(panelPrefs.values.english)
     property date now: new Date()
     readonly property string clock: Qt.formatTime(now,(panelPrefs.values.clock24 ? "HH:mm" : "h:mm")
         +(panelPrefs.values.seconds ? ":ss" : "")+(panelPrefs.values.clock24 ? "" : " AP"))
@@ -30,7 +32,7 @@ Glass {
         }
         Tile {
             visible: !dock.compact
-            label: "Поиск"; onClicked: backend.toggle()
+            label: bar.labels.search; onClicked: backend.toggle()
             Rectangle {
                 anchors.centerIn: parent; width: 17; height: 17; radius: 9
                 color: "transparent"; border.width: 2; border.color: "white"

@@ -4,7 +4,7 @@
 class PanelPreferences final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap values READ values NOTIFY changed)
-    const QVariantMap defaults{{"seconds",false},{"clock24",true},{"battery",true},{"layout",true}};
+    const QVariantMap defaults{{"seconds",false},{"clock24",true},{"battery",true},{"layout",true},{"english",false}};
     QVariantMap options=defaults;
     QString path;
     bool valid=true;
