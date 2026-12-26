@@ -4,10 +4,9 @@ for s in iso/*.sh boot/*.sh; do bash -n "$s"; done
 pacman -Syu --noconfirm --needed archiso cmake ninja qt6-base qt6-declarative qt6-svg \
     layer-shell-qt wayland wayland-protocols wlr-protocols libxkbcommon glib2 labwc mesa \
     python dbus ttf-dejavu squashfs-tools
-cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DORBITA_TESTS=ON
 cmake --build /tmp/build -j2
-c++ -std=c++20 -fPIC test_pins.cpp -o /tmp/test-pins $(pkg-config --cflags --libs Qt6Core)
-/tmp/test-pins
+ctest --test-dir /tmp/build --output-on-failure
 # Headless Labwc needs no realtime scheduling. Run a plain copy without
 # file capabilities that Docker's default capability set cannot grant.
 install -m755 /usr/bin/labwc /tmp/labwc-headless

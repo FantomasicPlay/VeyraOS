@@ -28,6 +28,19 @@ target_link_libraries(veyra PRIVATE Qt6::Quick Qt6::Network Qt6::DBus LayerShell
 qt_add_resources(veyra ui PREFIX "/" FILES devices.py DevicePage.qml Panel.qml Menu.qml Glass.qml Tile.qml Switcher.qml QuickSettings.qml StatusIcon.qml)
 install(TARGETS veyra RUNTIME DESTINATION bin)
 
+option(ORBITA_TESTS "Build isolated desktop service tests" OFF)
+if(ORBITA_TESTS)
+    enable_testing()
+    foreach(test IN ITEMS pins notifications)
+        add_executable(test_${test} test_${test}.cpp)
+        target_link_libraries(test_${test} PRIVATE Qt6::Core)
+        target_compile_options(test_${test} PRIVATE -UNDEBUG)
+        add_test(NAME ${test} COMMAND test_${test})
+        set_tests_properties(${test} PROPERTIES TIMEOUT 15)
+    endforeach()
+    target_sources(test_notifications PRIVATE NotificationFeed.hpp)
+endif()
+
 if(DEFINED ENV{WAYLAND_DISPLAY} AND NOT CMAKE_CROSSCOMPILING)
     add_custom_target(check-veyra-ui ALL
         COMMAND $<TARGET_FILE:veyra> --check-ui
