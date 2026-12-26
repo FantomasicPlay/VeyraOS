@@ -47,7 +47,40 @@ public:
     QQuickView menu, panel, popup, quick;
     QQuickWindow marker;
     QVariantList apps, pins;
+    QTimer catalogTimer;
+    GAppInfoMonitor *monitor=nullptr;
+    Q_SIGNAL void catalogChanged();
     Shell() {
+        readApps();
+        if(QCoreApplication::arguments().contains("--check-ui")) return;
+        tasks.init(pins,apps);
+        catalogTimer.setSingleShot(true);
+        catalogTimer.setInterval(350);
+        connect(&catalogTimer,&QTimer::timeout,this,[this]{
+            const auto previous=apps;
+            readApps();
+            if(previous==apps) return;
+            tasks.hide();
+            tasks.updateCatalog(pins,apps);
+            menu.rootObject()->setProperty("pinId",QString());
+            menu.rootContext()->setContextProperty("programs",apps);
+            emit catalogChanged();
+        });
+        monitor=g_app_info_monitor_get();
+        g_signal_connect(monitor,"changed",G_CALLBACK(onCatalogChanged),this);
+    }
+    ~Shell() override {
+        if(monitor){
+            g_signal_handlers_disconnect_by_data(monitor,this);
+            g_object_unref(monitor);
+        }
+    }
+    static void onCatalogChanged(GAppInfoMonitor *,gpointer data){
+        static_cast<Shell*>(data)->catalogTimer.start();
+    }
+    void readApps(){
+        apps.clear();
+        pins.clear();
         GList *list = g_app_info_get_all();
         for(auto it=list; it; it=it->next) {
             auto a=G_APP_INFO(it->data);
@@ -55,8 +88,13 @@ public:
             if(!id || !g_app_info_should_show(a) || !G_IS_DESKTOP_APP_INFO(a)) continue;
             char *icon=g_desktop_app_info_get_string(G_DESKTOP_APP_INFO(a),"Icon");
             char *startup=g_desktop_app_info_get_string(G_DESKTOP_APP_INFO(a),"StartupWMClass");
+            QStringList terms;
+            auto desktop=G_DESKTOP_APP_INFO(a);
+            if(auto generic=g_desktop_app_info_get_generic_name(desktop)) terms<<QString::fromUtf8(generic);
+            if(auto words=g_desktop_app_info_get_keywords(desktop))
+                for(;*words;++words) terms<<QString::fromUtf8(*words);
             apps << QVariantMap{{"name",QString(id).startsWith("pcmanfm-qt") ? QStringLiteral("Файлы") : QString::fromUtf8(g_app_info_get_display_name(a))},
-                                {"startup",QString::fromUtf8(startup?startup:"")},{"key",QString::fromUtf8(id)},{"icon",QString::fromUtf8(icon?icon:"")}};
+                                {"keywords",terms.join(" ")},{"startup",QString::fromUtf8(startup?startup:"")},{"key",QString::fromUtf8(id)},{"icon",QString::fromUtf8(icon?icon:"")}};
             g_free(icon); g_free(startup);
         }
         g_list_free_full(list,g_object_unref);
@@ -68,7 +106,6 @@ public:
                 pins<<a; break;
             }
         }
-        if(!QCoreApplication::arguments().contains("--check-ui")) tasks.init(pins,apps);
     }
     Q_INVOKABLE void toggle() {
         quick.hide();
@@ -204,14 +241,18 @@ public:
             menu.hide();
             auto screen=panel.screen()->geometry().size();
             int count=0;
+            bool movable=false;
             for(auto v:tasks.groups()){
                 auto a=v.toMap();
-                if(a["group"].toString()==k) count=a["rows"].toList().size();
+                if(a["group"].toString()==k){
+                    count=a["rows"].toList().size();
+                    movable=a["pinIndex"].toInt()>=0 && tasks.pinKeys().size()>1;
+                }
             }
             const bool tabs=k=="@tabs";
             if(tabs) count=x;
             QSize size(qMin(screen.width()-32,context?310:qMin(4,count)*240+20),
-                       qMin(screen.height()-100,context?qMin(9,count)*38+108:204));
+                       qMin(screen.height()-100,context?qMin(9,count)*38+(movable?198:160):204));
             int left=qBound(12,x+12-size.width()/2,screen.width()-size.width()-12);
             if(tabs) left=(screen.width()-size.width())/2;
             layer->setMargins(QMargins(left,0,0,tabs?(screen.height()-size.height())/2:70));
@@ -240,15 +281,15 @@ public:
         v.rootContext()->setContextProperty("backend",this);
         v.rootContext()->setContextProperty("compositorBlur", qEnvironmentVariableIsSet("VEYRA_GLASS_PREVIEW"));
         v.rootContext()->setContextProperty("programs",apps);
-        v.rootContext()->setContextProperty("pinned",pins);
         v.setSource(QUrl(bar?"qrc:/Panel.qml":"qrc:/Menu.qml"));
         auto resize=[this,&v,layer,bar]{
             QSize s=v.screen()->geometry().size();
-            QSize target(bar?s.width()-24:qMin(490,s.width()-24),bar?60:qMin(qMin(565,135+86*qMax(1,int((apps.size()+3)/4))),s.height()-104));
+            QSize target(bar?s.width()-24:qMin(490,s.width()-24),bar?60:qMin(qBound(280,135+86*int((apps.size()+3)/4),565),s.height()-104));
             v.resize(target);
             layer->setDesiredSize(target);
         };
         resize();
+        if(!bar) connect(this,&Shell::catalogChanged,&v,resize);
         connect(v.screen(),&QScreen::geometryChanged,&v,resize);
         return v.status()==QQuickView::Ready;
     }

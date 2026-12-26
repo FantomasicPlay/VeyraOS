@@ -9,7 +9,7 @@ Glass {
     Row {
         anchors.centerIn: parent; spacing: 5
         Tile {
-            label: "Veyra"; onClicked: backend.toggle()
+            label: "Orbita OS"; onClicked: backend.toggle()
             Canvas {
                 anchors.centerIn: parent; width: 40; height: 34
                 onPaint: {
@@ -48,6 +48,8 @@ Glass {
                 required property int index
                 width: 51; height: 46
                 property var entry: tasks.groups[index] || ({rows:[]})
+                readonly property string currentGroup: entry.group || ""
+                onCurrentGroupChanged: if(showTimer) showTimer.stop()
                 function open(context) {
                     tasks.showGroup(entry.group, context, Math.round(button.mapToItem(bar,23,0).x))
                 }

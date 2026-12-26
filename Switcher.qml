@@ -5,6 +5,15 @@ Item {
     id: root
     property string selected: ""
     property bool listing: false
+    readonly property bool pinned: app.pinIndex >= 0
+    readonly property bool movable: pinned && tasks.pinKeys.length > 1
+    property string pinError: ""
+    function editPin(operation) {
+        const key = app.key
+        if (!key) return
+        if (tasks.editPin(key, operation)) tasks.hide()
+        else pinError = "Не удалось сохранить"
+    }
     readonly property var app: tasks.groups.find(a => a.group === selected) || ({rows:[]})
     readonly property bool cycling: selected === "@tabs"
     property var tabRows: []
@@ -17,6 +26,7 @@ Item {
     Connections {
         target: tasks
         function onOpenGroup(group, context, x) {
+            root.pinError = ""
             root.listing = context
             root.selected = group
             cards.positionViewAtBeginning()
@@ -165,7 +175,7 @@ Item {
         visible: root.listing
         x: 10; y: 10; width: parent.width-20
         ListView {
-            id: list; width: parent.width; height: root.height-108
+            id: list; width: parent.width; height: Math.max(0,root.height-(root.movable ? 198 : 160))
             model: root.listing ? root.rows.length : 0
             clip: true; boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
@@ -178,7 +188,15 @@ Item {
                 onChosen: root.activate(win.id)
             }
         }
-        Rectangle { width: parent.width; height: 1; color: "#38ffffff" }
+        Rectangle {
+            width: parent.width; height: 1; color: "#38ffffff"
+            Text {
+                visible: !!root.pinError
+                text: root.pinError; color: "#ffbfba"; font.pixelSize: 12
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.movable ? 154 : 116
+            }
+        }
         ActionRow {
             label: "Новое окно"; symbol: "+"; enabled: !!root.app.key
             onChosen: {
@@ -186,6 +204,25 @@ Item {
                 tasks.hide()
                 let error=backend.newWindow(key)
                 if(error) console.warn(error)
+            }
+        }
+        ActionRow {
+            label: root.pinned ? "Открепить от панели" : "Закрепить на панели"
+            symbol: root.pinned ? "−" : "+"
+            enabled: !!root.app.key
+            onChosen: root.editPin(root.pinned ? "unpin" : "pin")
+        }
+        Row {
+            visible: root.movable; width: parent.width
+            ActionRow {
+                width: parent.width/2; label: "Влево"; symbol: "‹"
+                enabled: root.app.pinIndex > 0
+                onChosen: root.editPin("left")
+            }
+            ActionRow {
+                width: parent.width/2; label: "Вправо"; symbol: "›"
+                enabled: root.app.pinIndex < tasks.pinKeys.length-1
+                onChosen: root.editPin("right")
             }
         }
         ActionRow {

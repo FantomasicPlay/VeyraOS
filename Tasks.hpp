@@ -1,5 +1,6 @@
 #pragma once
 #include <QtCore>
+#include "PanelPins.hpp"
 #include <climits>
 #include <algorithm>
 #include <QLocalSocket>
@@ -170,6 +171,7 @@ class Tasks : public QObject {
         wl_keyboard_add_listener(keyboard,&listener,this);
     }
     QMap<int,Window*> windows;
+    PanelPins pinStore;
     QVariantList pinned, programs, items;
     int serial = 0;
     QTimer refresh, dismiss;
@@ -181,14 +183,7 @@ class Tasks : public QObject {
     QString current;
     bool listing = false;
 
-    static QString key(QString s) {
-        s = s.toLower();
-        if(s.endsWith(".desktop")) s.chop(8);
-        if(s=="brave-browser-stable" || s=="brave-browser" || s=="brave-bin" || s=="com.brave.browser") return "brave";
-        if(s=="footclient" || s=="foot-client") return "foot";
-        if(s=="pcmanfm-qt" || s=="org.pcmanfm-qt") return "pcmanfm-qt";
-        return s;
-    }
+    static QString key(const QString &s) { return PanelPins::key(s); }
     static Window *win(void *p) { return static_cast<Window*>(p); }
     static void done(void *p) {
         auto w=win(p);
@@ -323,7 +318,6 @@ class Tasks : public QObject {
                 if(key(a["startup"].toString())==k) {k=key(a["key"].toString()); break;}
             }
             if(!apps.contains(k)){
-                order<<k;
                 QVariantMap app{{"name",w->app},{"icon",w->app},{"key",""}};
                 for(auto v:programs){
                     auto a=v.toMap();
@@ -331,7 +325,12 @@ class Tasks : public QObject {
                         app=a; break;
                     }
                 }
-                apps[k]=app;
+                const int pin=pinStore.index(app.value("key").toString());
+                if(pin>=0) k=key(pinStore.keys().at(pin));
+                if(!apps.contains(k)){
+                    order<<k;
+                    apps[k]=app;
+                }
             }
             auto &a=apps[k];
             auto rows=a["rows"].toList();
@@ -348,6 +347,7 @@ class Tasks : public QObject {
         for(const auto &k:order){
             auto a=apps.value(k);
             a["group"]=k;
+            a["pinIndex"]=pinStore.keys().indexOf(a.value("key").toString());
             if(!a.contains("rows")) a["rows"]=QVariantList{};
             if(k==current) found=true;
             result.append(a);
@@ -365,8 +365,23 @@ class Tasks : public QObject {
 public:
     QString layoutCode() const { return language; }
     QVariantList groups() const { return items; }
-    void init(QVariantList pins,QVariantList all){
-        pinned=pins; programs=all;
+    Q_PROPERTY(QStringList pinKeys READ pinKeys NOTIFY changed)
+    QStringList pinKeys() const { return pinStore.keys(); }
+    Q_INVOKABLE bool isPinned(const QString &id) const { return pinStore.index(id)>=0; }
+    Q_INVOKABLE bool editPin(const QString &id,const QString &operation){
+        if(!pinStore.update(id,operation)) return false;
+        pinned=pinStore.apps();
+        rebuild();
+        return true;
+    }
+    void updateCatalog(const QVariantList &pins,const QVariantList &all){
+        pinStore.load(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+                      +"/orbita/panel-pins.json",all,pins);
+        pinned=pinStore.apps(); programs=all;
+        rebuild();
+    }
+    void init(const QVariantList &pins,const QVariantList &all){
+        updateCatalog(pins,all);
         refresh.setSingleShot(true);
         refresh.setInterval(25);
         connect(&refresh,&QTimer::timeout,this,&Tasks::rebuild);
@@ -375,7 +390,6 @@ public:
         dismiss.setSingleShot(true);
         dismiss.setInterval(380);
         connect(&dismiss,&QTimer::timeout,this,&Tasks::hide);
-        rebuild();
         if(!QCoreApplication::arguments().contains("--check-ui")) watchLayout();
         display=wl_display_connect(nullptr);
         if(!display) return;

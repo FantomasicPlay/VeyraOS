@@ -25,7 +25,7 @@ Rectangle {
         anchors { bottom: parent.bottom; bottomMargin: 5; horizontalCenter: parent.horizontalCenter }
         width: parent.width-6; elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
-        text: tile.label; color: "white"; font.pixelSize: 13
+        textFormat: Text.PlainText; text: tile.label; color: "white"; font.pixelSize: 13
     }
     MouseArea {
         id: mouse; anchors.fill: parent; hoverEnabled: true

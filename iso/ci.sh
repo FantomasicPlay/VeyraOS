@@ -6,6 +6,8 @@ pacman -Syu --noconfirm --needed archiso cmake ninja qt6-base qt6-declarative qt
     python dbus ttf-dejavu squashfs-tools
 cmake -S . -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build /tmp/build -j2
+c++ -std=c++20 -fPIC test_pins.cpp -o /tmp/test-pins $(pkg-config --cflags --libs Qt6Core)
+/tmp/test-pins
 # Headless Labwc needs no realtime scheduling. Run a plain copy without
 # file capabilities that Docker's default capability set cannot grant.
 install -m755 /usr/bin/labwc /tmp/labwc-headless
