@@ -92,9 +92,15 @@ public:
         if(!QDir().mkpath(QFileInfo(fileName).absolutePath())) return false;
         // Preserve the slots of temporarily missing applications during upgrades.
         auto persisted=stored;
-        if(operation=="unpin") persisted.removeAll(ids.at(pos));
-        else if(operation=="pin") persisted.append(id);
-        else {
+        if(operation=="pin" || operation=="unpin"){
+            // A deliberate edit supersedes an offline alias of the same application.
+            const auto names=aliases(app(id));
+            persisted.removeIf([&](const QString &old){
+                return !catalog.contains(old) && names.contains(key(old));
+            });
+            if(operation=="pin") persisted.append(id);
+            else persisted.removeAll(ids.at(pos));
+        } else {
             const int other=pos+(operation=="left" ? -1 : 1);
             persisted.swapItemsAt(stored.indexOf(ids.at(pos)),stored.indexOf(ids.at(other)));
         }

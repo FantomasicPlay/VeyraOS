@@ -53,6 +53,16 @@ int main(){
     assert(pins.index("chat.desktop")==0);
     assert(pins.index("brave-bin.desktop")==1);
     assert(pins.index("foot.desktop")==2);
+    const auto aliasPath=tmp.filePath("orbita/alias.json");
+    PanelPins renamed;
+    renamed.load(aliasPath,catalog,{client});
+    assert(renamed.update("chat.desktop","pin"));
+    renamed.load(aliasPath,{terminal,chat},{});
+    assert(renamed.update("foot.desktop","pin"));
+    renamed.load(aliasPath,catalog,{});
+    assert(renamed.keys().size()==2);
+    assert(renamed.keys().last()=="foot.desktop");
+    assert(renamed.index("footclient.desktop")==1);
     QFile f(path);
     assert(f.open(QIODevice::WriteOnly));
     f.write(R"(["foot.desktop",false])");
